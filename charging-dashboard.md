@@ -352,7 +352,21 @@ permalink: /charging/
   {% if veh contains "LRB" %}
     {% assign p_mpg = 23 %}
   {% endif %}
-  {% assign gas_equiv      = k | times: p_mi_kwh | divided_by: p_mpg | times: p_gas_price %}
+  {% comment %}
+    Miles this session's energy is worth — mirrors the analytics page: use the actual
+    FordPass miles_added when its efficiency is plausible (1.5–4.75 mi/kWh against
+    battery-side energy), otherwise fall back to kWh × assumed mi/kWh.
+  {% endcomment %}
+  {% assign s_miles = entry.miles_added | default: 0 | times: 1.0 %}
+  {% assign s_eff_kwh = k %}
+  {% assign s_batt = entry.battery_kwh | default: 0 | times: 1.0 %}
+  {% if s_batt > 0 and s_batt <= k %}{% assign s_eff_kwh = s_batt %}{% endif %}
+  {% assign est_miles = k | times: p_mi_kwh %}
+  {% if s_miles > 0 and s_eff_kwh > 0 %}
+    {% assign s_mi_kwh = s_miles | divided_by: s_eff_kwh %}
+    {% if s_mi_kwh >= 1.5 and s_mi_kwh <= 4.75 %}{% assign est_miles = s_miles %}{% endif %}
+  {% endif %}
+  {% assign gas_equiv      = est_miles | divided_by: p_mpg | times: p_gas_price %}
   {% assign session_saving = gas_equiv | minus: c %}
   {% assign gas_savings    = gas_savings | plus: session_saving %}
 
