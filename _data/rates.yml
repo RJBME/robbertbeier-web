@@ -98,5 +98,9 @@ gas_savings:
     mi_per_kwh: 3.0
   - date: "2026-11-01"
     mpg: 24.4
-    gas_price: 4.00   # Avg of GasBuddy Detroit 1-month chart, Nov 1–20 (month-to-date; daily values read off the chart, $4.53 → $3.65). Update at month end.
+    gas_price: 3.87   # Day-weighted avg of GasBuddy Detroit 1-month chart, Nov 1–30: Nov 1–20 avg $4.00 (20 days) + Nov 21–30 avg ~$3.60 (10 days, daily values read off the chart, range $3.53–$3.67).
+    mi_per_kwh: 3.0
+  - date: "2026-12-01"
+    mpg: 24.4
+    gas_price: 3.46   # Avg of GasBuddy Detroit 1-month chart, Dec 1–8 (month-to-date; daily values read off the chart, range $3.42–$3.51). Update at month end.
     mi_per_kwh: 3.0
