@@ -32,6 +32,11 @@
 #    - CO₂ calculations use real miles when available
 # ─────────────────────────────────────────────────────────────────────────────
 
+- date: "2026-12-12"
+  vehicle: "2026 Mach-E SR"
+  odometer: 6663
+  notes: "current reading"
+
 - date: "2026-11-20"
   vehicle: "2026 Mach-E SR"
   odometer: 5970
