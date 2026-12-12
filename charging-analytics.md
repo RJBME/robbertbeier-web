@@ -46,14 +46,18 @@ permalink: /charging-analytics/
   .back-link:hover { color: var(--link); }
 
   /* ── Page header ── */
-  .analytics-header { margin-bottom: 22px; }
+  .analytics-header { margin-bottom: 18px; }
   .analytics-header h1 { font-size: 1.85rem; margin: 0 0 4px 0; }
-  .analytics-header p  { color: #666; font-size: 0.85rem; margin: 0; }
-  [data-theme="dark"] .analytics-header p { color:var(--muted); }
+  .analytics-header p  { color: var(--muted); font-size: 0.85rem; margin: 0; }
 
   /* ── Section quick-nav pills ── */
-  .section-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
-  .section-nav a { background: var(--dash-card); border: 1px solid var(--dash-border); padding: 5px 14px; border-radius: 20px; font-size: 0.76rem; color:var(--muted); text-decoration: none; font-weight: 600; transition: all 0.15s; }
+  .section-nav { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 16px; }
+  .section-nav a { background: var(--dash-card); border: 1px solid var(--dash-border); padding: 5px 12px; border-radius: 20px; font-size: 0.74rem; color: var(--muted); text-decoration: none; font-weight: 600; transition: all 0.15s; display: inline-flex; align-items: center; }
+  .section-nav a[style*="--sec-color"]::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--sec-color);
+    margin-right: 6px; flex-shrink: 0;
+  }
   .section-nav a:hover  { border-color: var(--link); color: var(--link); }
   .section-nav a.active { background: var(--link); border-color: var(--link); color: #fff; font-weight: 700; }
 
@@ -61,7 +65,10 @@ permalink: /charging-analytics/
   .kpi-strip {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 12px; margin-bottom: 28px;
+    gap: 12px; margin-bottom: 10px;
+  }
+  .kpi-footnote {
+    font-size: 0.7rem; color: var(--muted); margin: 0 4px 24px; line-height: 1.55;
   }
   @media (max-width: 520px)  { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
   .kpi-card {
@@ -74,40 +81,34 @@ permalink: /charging-analytics/
   }
   @media (hover: hover) {
     .kpi-card:hover {
-      box-shadow: 0 6px 20px rgba(93,63,211,0.14);
+      box-shadow: 0 6px 20px color-mix(in srgb, var(--link) 18%, transparent);
       transform: translateY(-2px);
     }
   }
   .kpi-label {
     font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em;
-    color:var(--muted); display: block; line-height: 1.3;
+    color: var(--muted); display: block; line-height: 1.3;
   }
   .kpi-value {
     font-size: 1.5rem; font-weight: 900; display: block;
     line-height: 1.1; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   /* ── Section headers ── */
   .section-header {
-    margin: 54px 0 16px; display: flex; align-items: baseline; gap: 12px;
-    border-bottom: 2px solid var(--dash-border); padding-bottom: 8px;
-    border-left: 5px solid var(--sec-color, var(--link)); padding-left: 14px;
-    border-top-left-radius: 3px;
+    margin: 48px 0 16px; display: flex; align-items: baseline; gap: 10px;
+    border-bottom: 2px solid var(--dash-border); padding: 8px 10px 8px 14px;
+    border-left: 5px solid var(--sec-color, var(--link));
+    border-radius: 6px 6px 0 0;
     /* faint left-edge wash in the section's colour, fading out across the header */
-    background: linear-gradient(90deg, color-mix(in srgb, var(--sec-color, var(--link)) 12%, transparent), transparent 38%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--sec-color, var(--link)) 12%, transparent), transparent 42%);
     scroll-margin-top: var(--scroll-pad, 80px);
   }
   .section-header h2 { margin: 0; font-size: 1.05rem; }
-  .section-header span { font-size: 0.75rem; color: #666; }
-  [data-theme="dark"] .section-header span { color:var(--muted); }
+  .section-header span { font-size: 0.75rem; color: var(--muted); }
 
-  /* ── New-feature badge ── */
-  .new-badge {
-    display: inline-block;
-    font-size: 0.66rem; font-weight: 600; letter-spacing: 0.04em;
-    color:var(--muted); margin-left: 6px; vertical-align: middle;
-    white-space: nowrap;
-  }
+  .section-header.collapsible:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
   /* ── Chart grids ── */
   /* minmax(0,1fr) (not 1fr) so tracks can shrink below child min-content —
@@ -132,19 +133,20 @@ permalink: /charging-analytics/
   .chart-wrap canvas { will-change: auto; }
   .chart-title {
     font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.07em; color: #666; margin: 0 0 14px 0;
+    letter-spacing: 0.07em; color: var(--muted); margin: 0 0 14px 0;
   }
-  [data-theme="dark"] .chart-title { color:var(--muted); }
+  .chart-title:has(+ .chart-sub) { margin-bottom: 3px; }
   .chart-wrap { position: relative; }
 
   /* ── Top sessions table ── */
   .top-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; color: var(--text); }
   .top-table th {
-    text-align: left; padding: 7px 10px; background: var(--table-head);
+    text-align: left; padding: 8px 10px; background: var(--table-head);
     border-bottom: 2px solid var(--dash-border); font-size: 0.68rem;
-    text-transform: uppercase; letter-spacing: 0.05em; color: #666;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
   }
-  .top-table td { padding: 7px 10px; border-bottom: 1px solid var(--dash-border); }
+  .top-table td { padding: 8px 10px; border-bottom: 1px solid var(--dash-border); font-variant-numeric: tabular-nums; }
+  .top-table tbody tr:hover td { background: color-mix(in srgb, var(--link) 5%, transparent); }
   .top-table tr:last-child td { border-bottom: none; }
 
   /* ── Badges (same as dashboard) ── */
@@ -163,63 +165,92 @@ permalink: /charging-analytics/
   .badge-evgo   { background: #d9f5f1; color: #0e8074; }
   .badge-other  { background: #f5f5f5; color: #616161; }
 
-  /* ── Chart subtitle (was used in markup but never defined) ── */
+  /* ── Chart subtitle ── */
   .chart-sub {
     display: block;
-    font-size: 0.68rem;
-    color:var(--muted);
-    margin: 2px 0 0;
-    line-height: 1.4;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin: 0 0 12px;
+    line-height: 1.45;
+  }
+
+  /* ── Consolidated top filter toolbar ── */
+  .filter-toolbar {
+    background: var(--dash-card);
+    border: 1px solid var(--dash-border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .filter-row-range {
+    padding-top: 10px;
+    border-top: 1px solid var(--dash-border);
+  }
+  .filter-toolbar .fold-controls {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
   }
 
   /* ── Vehicle filter pills ── */
   #vehicleFilterBtns {
-    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+    display: flex; gap: 6px; flex-wrap: wrap; margin: 0;
   }
-  .dcfc-filter { margin: 0 0 16px; }
+  .dcfc-filter { margin: 0; }
   .dcfc-filter label {
-    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-    background: var(--dash-card); border: 1px solid var(--dash-border);
-    border-radius: 20px; padding: 6px 14px; font-size: 0.76rem; font-weight: 600;
-    color:var(--muted); user-select: none; transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    background: var(--inset-bg); border: 1px solid var(--dash-border);
+    border-radius: 20px; padding: 5px 12px; font-size: 0.74rem; font-weight: 600;
+    color: var(--muted); user-select: none; transition: all 0.15s; white-space: nowrap;
   }
-  .dcfc-filter label:hover { border-color: var(--link); }
+  .dcfc-filter label:hover { border-color: var(--link); color: var(--link); }
   .dcfc-filter label.dcfc-active {
-    background: rgba(93,63,211,0.12); border-color: var(--link); color: var(--link);
+    background: color-mix(in srgb, var(--link) 14%, transparent); border-color: var(--link); color: var(--link);
   }
-  .dcfc-filter input { accent-color: var(--link); width: 15px; height: 15px; cursor: pointer; margin: 0; }
-  .dcfc-filter small { color:var(--muted); font-weight: 500; }
-  .dcfc-filter label.dcfc-active small { color: var(--link); opacity: 0.8; }
+  .dcfc-filter input { accent-color: var(--link); width: 14px; height: 14px; cursor: pointer; margin: 0; }
+  .dcfc-filter small { color: var(--muted); font-weight: 500; }
+  .dcfc-filter label.dcfc-active small { color: var(--link); opacity: 0.85; }
 
   /* ── Date-range filter ── */
-  .date-filter { margin: 0 0 16px; }
+  .date-filter { margin: 0; width: 100%; }
   .date-filter-presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .date-filter-label { font-size: 0.76rem; font-weight: 700; color:var(--muted); margin-right: 2px; }
+  .date-filter-label { font-size: 0.74rem; font-weight: 700; color: var(--muted); margin-right: 2px; }
   .dr-preset {
-    background: var(--dash-card); border: 1px solid var(--dash-border); color:var(--muted);
-    border-radius: 20px; padding: 5px 12px; font-size: 0.72rem; font-weight: 600;
+    background: var(--inset-bg); border: 1px solid var(--dash-border); color: var(--muted);
+    border-radius: 20px; padding: 4px 11px; font-size: 0.72rem; font-weight: 600;
     cursor: pointer; font-family: inherit; transition: all 0.15s;
   }
   .dr-preset:hover { border-color: var(--link); color: var(--link); }
-  .dr-preset.active { background: rgba(93,63,211,0.12); border-color: var(--link); color: var(--link); }
+  .dr-preset.active { background: color-mix(in srgb, var(--link) 14%, transparent); border-color: var(--link); color: var(--link); }
   .date-filter-custom { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; }
   .date-filter-custom input[type="date"] {
-    background: var(--dash-card); border: 1px solid var(--dash-border); color: var(--text);
+    background: var(--inset-bg); border: 1px solid var(--dash-border); color: var(--text);
     border-radius: 8px; padding: 4px 8px; font-size: 0.72rem; font-family: inherit;
   }
   .date-filter-custom input[type="date"]:hover { border-color: var(--link); }
-  .dr-dash { color:var(--muted); font-size: 0.8rem; }
+  .dr-dash { color: var(--muted); font-size: 0.8rem; }
   .date-filter-status { font-size: 0.72rem; color: var(--link); font-weight: 600; margin-top: 7px; }
   .date-filter-status:empty { display: none; }
-  .date-filter-status.dr-warn { color: #e8850c; }
+  .date-filter-status.dr-warn { color: var(--warn); }
   /* Leave filters accessible while hiding every result, including folded sections. */
   .analytics-container.no-sessions > .kpi-strip,
   .analytics-container.no-sessions > .kpi-strip ~ *,
   .analytics-container.no-sessions > .section-nav,
-  .analytics-container.no-sessions > .fold-controls { display: none !important; }
+  .analytics-container.no-sessions .fold-controls { display: none !important; }
   .vf-btn {
-    background: var(--dash-card); border: 1px solid var(--dash-border);
-    padding: 5px 14px; border-radius: 20px; font-size: 0.76rem;
+    background: var(--inset-bg); border: 1px solid var(--dash-border);
+    padding: 5px 12px; border-radius: 20px; font-size: 0.74rem;
     color: var(--text); cursor: pointer; font-weight: 600;
     font-family: inherit; transition: all 0.15s; white-space: nowrap;
   }
@@ -234,10 +265,32 @@ permalink: /charging-analytics/
     top: var(--sticky-bar-top, -200px); /* JS sets this after measuring site nav */
     left: 0; right: 0;
     z-index: 490;           /* intentionally BELOW site nav (z-index:500) */
-    background: var(--bg);
-    border-bottom: 2px solid var(--dash-border);
+    background: color-mix(in srgb, var(--bg) 93%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--dash-border);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.08);
     flex-direction: column;
     gap: 0;
+  }
+  [data-theme="dark"] #vehicleFilterSticky {
+    box-shadow: 0 8px 24px rgba(0,0,0,0.36);
+  }
+  /* Compact DCFC pill in sticky bar so active filter is always visible while scrolling */
+  .sticky-dcfc-btn {
+    background: var(--dash-card); border: 1px solid var(--dash-border);
+    padding: 4px 10px; border-radius: 20px; font-size: 0.7rem;
+    color: var(--muted); cursor: pointer; font-weight: 600;
+    font-family: inherit; transition: all 0.15s; white-space: nowrap;
+    margin-left: auto;
+  }
+  #vehicleFilterSticky .vf-btn:not(.active),
+  #vehicleFilterSticky .dr-preset:not(.active),
+  #vehicleFilterSticky input[type="date"] { background: var(--dash-card); }
+  .sticky-dcfc-btn:hover { border-color: var(--link); color: var(--link); }
+  .sticky-dcfc-btn.active {
+    background: color-mix(in srgb, var(--link) 16%, transparent);
+    border-color: var(--link); color: var(--link); font-weight: 700;
   }
   /* Show via display only — no transform trick (breaks when height is 0 on init) */
   #vehicleFilterSticky.visible { display: flex; }
@@ -337,16 +390,14 @@ permalink: /charging-analytics/
   .section-header.collapsed { margin-bottom: 8px; opacity: 0.72; }
   .section-header.collapsed:hover { opacity: 1; }
   .collapse-all-btn {
-    background: var(--dash-card); border: 1px solid var(--dash-border); color:var(--muted);
-    border-radius: 20px; padding: 5px 14px; font-size: 0.72rem; font-weight: 700;
+    background: var(--inset-bg); border: 1px solid var(--dash-border); color: var(--muted);
+    border-radius: 20px; padding: 5px 12px; font-size: 0.72rem; font-weight: 700;
     cursor: pointer; font-family: inherit; transition: all 0.15s;
   }
   .collapse-all-btn:hover { border-color: var(--link); color: var(--link); }
   .collapse-all-btn:disabled { opacity: 0.4; cursor: default; }
-  .collapse-all-btn:disabled:hover { border-color: var(--dash-border); color:var(--muted); }
+  .collapse-all-btn:disabled:hover { border-color: var(--dash-border); color: var(--muted); }
   body.section-focus .collapse-all-btn { display: none; }
-  /* Per-section fold/unfold pill — sits with the ↑ top / ⤢ tab pills */
-  .section-collapse-btn { margin-left: -6px !important; background: transparent; cursor: pointer; font-family: inherit; }
   /* Focused single-section view — opened via ?section=<id> in its own tab */
   body.section-focus .section-nav,
   body.section-focus #vehicleFilterSticky,
@@ -405,7 +456,7 @@ permalink: /charging-analytics/
   @media (hover: hover) {
     .record-card:hover {
       border-left-color: var(--link);
-      box-shadow: 0 6px 22px rgba(93,63,211,0.16);
+      box-shadow: 0 6px 22px color-mix(in srgb, var(--link) 20%, transparent);
       transform: translateY(-2px);
     }
   }
@@ -436,7 +487,11 @@ permalink: /charging-analytics/
   .heatmap-scroll { overflow-x: auto; padding-bottom: 4px; }
 
   /* ── Break-even hero ── */
-  #breakevenHero { border-top: 3px solid #2ecc71; border-radius: 0 0 12px 12px; }
+  .breakeven-card { border-top: 3px solid var(--good); }
+  .inset-stat-box {
+    background: var(--inset-bg); border: 1px solid var(--dash-border);
+    border-radius: 10px; padding: 12px 14px;
+  }
 
   /* ── Road trip cards ── */
   .trip-card { transition: box-shadow 0.2s; }
@@ -580,7 +635,7 @@ permalink: /charging-analytics/
   @media (hover: hover) {
     .hero-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 6px 24px rgba(93,63,211,0.15);
+      box-shadow: 0 6px 24px color-mix(in srgb, var(--link) 18%, transparent);
     }
   }
   .hero-card::before {
@@ -677,10 +732,14 @@ permalink: /charging-analytics/
      the earlier component rules above.
      ═══════════════════════════════════════════════════════════════════════ */
 
-  /* Muted-text colour that passes contrast (~5:1) on both themes. Replaces the
-     hard-coded #888/#aaa (3.5:1 / 2.3:1 on white) used for small labels. */
-  :root                     { --muted: #6b6b6b; color-scheme: light; }
-  :root[data-theme="dark"]  { --muted: #a8a8a8; color-scheme: dark;  }
+  /* Muted-text & semantic status colours that pass contrast on both themes. */
+  :root                     { --muted: #6b6b6b; --good: #18864b; --warn: #b4690e; --bad: #c93b2b; --inset-bg: #f3f3f5; color-scheme: light; }
+  :root[data-theme="dark"]  { --muted: #a8a8a8; --good: #2ecc71; --warn: #f5b942; --bad: #ff7a6b; --inset-bg: #1e1e22; color-scheme: dark;  }
+  [data-theme="dark"] .kpi-card,
+  [data-theme="dark"] .chart-card,
+  [data-theme="dark"] .record-card,
+  [data-theme="dark"] .hero-card,
+  [data-theme="dark"] .filter-toolbar { box-shadow: 0 2px 10px rgba(0,0,0,0.28); }
   /* color-scheme follows the SITE toggle (not the OS) so the native date picker,
      checkboxes and scrollbars match when the two disagree. */
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }  /* stop iOS inflating text on rotate */
@@ -736,6 +795,9 @@ permalink: /charging-analytics/
     .section-nav::-webkit-scrollbar, .date-filter-presets::-webkit-scrollbar, #vehicleFilterBtns::-webkit-scrollbar { display: none; }
     .section-nav { padding-bottom: 4px; }
     .section-nav a, .date-filter-presets > *, #vehicleFilterBtns > * { flex-shrink: 0; white-space: nowrap; }
+    .filter-toolbar { padding: 10px 12px; gap: 8px; }
+    .filter-toolbar .fold-controls { margin-left: 0; }
+    .sticky-dcfc-btn { margin-left: 0; }
   }
   /* Landscape phone (874×402 on iPhone 17 Pro is ≥768 wide, so it gets the desktop
      layout): the site nav + 3-row bar would eat ~40% of the height. Drop the range row. */
@@ -745,22 +807,21 @@ permalink: /charging-analytics/
     #stickyVehicleRow { padding-top: 3px; padding-bottom: 4px; }
   }
 
-  /* Section-header action pills (↑ top · ⤢ tab · fold) share one right-aligned group */
+  /* Section-header action pills (↑ top · ⤢ tab) share one right-aligned group */
   .section-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; align-self: center; flex-shrink: 0; }
   .section-actions > .back-top-pill,
-  .section-actions > .section-tab-link,
-  .section-actions > .section-collapse-btn { margin-left: 0 !important; }
+  .section-actions > .section-tab-link { margin-left: 0 !important; }
 
   /* Touch devices: iOS zooms the page when a focused input is < 16px, and many
      controls were ~22–30px tall. */
   a, button, input, label, summary { touch-action: manipulation; }
   @media (pointer: coarse) {
     input[type="date"] { font-size: 16px; min-height: 36px; }
-    .dr-preset, .vf-btn, .loc-view-btn, .collapse-all-btn { min-height: 36px; }
+    .dr-preset, .vf-btn, .sticky-dcfc-btn, .loc-view-btn, .collapse-all-btn { min-height: 36px; }
     .dcfc-filter label { min-height: 40px; }
     .dcfc-filter input, #tempExcludeHome { width: 20px !important; height: 20px !important; }
     #stickyNavRow a, .section-nav a { min-height: 32px; display: inline-flex; align-items: center; }
-    .back-top-pill, .section-collapse-btn { min-height: 32px; display: inline-flex; align-items: center; padding: 4px 12px; }
+    .back-top-pill { min-height: 32px; display: inline-flex; align-items: center; padding: 4px 12px; }
   }
 
   /* Hover affordances only where a hover exists (iOS latches :hover after a tap) */
@@ -860,8 +921,8 @@ permalink: /charging-analytics/
     @page { size: 11in 8.5in landscape; margin: 0.4in 0.45in; }
 
     /* Hide all UI chrome */
-    nav, #chargingPageNav, #vehicleFilterSticky, #vehicleFilterBtns,
-    .section-nav, .back-top-pill, .back-link, .dcfc-filter,
+    nav, #chargingPageNav, #vehicleFilterSticky, #vehicleFilterBtns, .filter-toolbar,
+    .section-nav, .back-top-pill, .back-link, .dcfc-filter, .fold-controls,
     #printFab, #printPanel, #hm-tip, #sessionPop, #locViewBtns, .loc-view-btn,
     .analytics-header > p { display: none !important; }
 
@@ -923,18 +984,18 @@ permalink: /charging-analytics/
 
   <div class="section-nav">
     <a href="#records">Records</a>
-    <a href="#perspective">🌍 Perspective</a>
+    <a href="#perspective">Perspective</a>
     <a href="#heatmap">Heatmap</a>
     <a href="#monthly">Monthly</a>
     <a href="#sources">Sources</a>
-    <a href="#mileage">🚗 Mileage</a>
+    <a href="#mileage">Mileage</a>
     <a href="#economics">Economics</a>
     <a href="#trends">Trends</a>
-    <a href="#sessions">Session Dive</a>
+    <a href="#sessions">Sessions</a>
     <a href="#seasonal">Season/Year</a>
     <a href="#economics2">Break-Even</a>
-    <a href="#co2">🌿 CO₂</a>
-    <a href="#gasavoid">⛽ Gas Avoidance</a>
+    <a href="#co2">CO₂</a>
+    <a href="#gasavoid">Gas Avoidance</a>
     <a href="#roadtrips">Road Trips</a>
     <a href="#sessiondetail" id="navSessionDetail">Detail</a>
     <a href="#efficiency" id="navEfficiency">Efficiency</a>
@@ -942,27 +1003,27 @@ permalink: /charging-analytics/
     <a href="#map">Map</a>
   </div>
 
-  <!-- Sticky bar: section nav on top row, vehicle filter on bottom row -->
+  <!-- Sticky bar: section nav on top row, vehicle + DCFC filter on middle row, range on bottom row -->
   <div id="vehicleFilterSticky">
     <div id="stickyNavRow">
       <!-- Cross-page shortcuts (compact, separated from section nav) -->
-      <a href="/charging/" style="opacity:0.55;font-size:0.68rem;padding:2px 7px">⚡ Dash</a>
-      <a href="/charging-history/" style="opacity:0.55;font-size:0.68rem;padding:2px 7px">📋 History</a>
-      <a href="/trip-calculator/" style="opacity:0.55;font-size:0.68rem;padding:2px 7px">🧭 Trip</a>
+      <a href="/charging/" style="opacity:0.6;font-size:0.68rem;padding:2px 7px">⚡ Dash</a>
+      <a href="/charging-history/" style="opacity:0.6;font-size:0.68rem;padding:2px 7px">📋 History</a>
+      <a href="/trip-calculator/" style="opacity:0.6;font-size:0.68rem;padding:2px 7px">🧭 Trip</a>
       <span style="color:var(--dash-border);margin:0 4px;align-self:center">│</span>
       <a href="#records">Records</a>
-      <a href="#perspective">🌍 Perspective</a>
+      <a href="#perspective">Perspective</a>
       <a href="#heatmap">Heatmap</a>
       <a href="#monthly">Monthly</a>
       <a href="#sources">Sources</a>
-      <a href="#mileage">🚗 Mileage</a>
+      <a href="#mileage">Mileage</a>
       <a href="#economics">Economics</a>
       <a href="#trends">Trends</a>
       <a href="#sessions">Sessions</a>
       <a href="#seasonal">Season/Year</a>
       <a href="#economics2">Break-Even</a>
-      <a href="#co2">🌿 CO₂</a>
-      <a href="#gasavoid">⛽ Gas</a>
+      <a href="#co2">CO₂</a>
+      <a href="#gasavoid">Gas</a>
       <a href="#roadtrips">Road Trips</a>
       <a href="#sessiondetail" id="stickyNavDetail">Detail</a>
       <a href="#efficiency" id="stickyNavEff">Efficiency</a>
@@ -971,6 +1032,7 @@ permalink: /charging-analytics/
     </div>
     <div id="stickyVehicleRow">
       <span class="vf-sticky-label">Vehicle</span>
+      <button type="button" id="stickyDcfcBtn" class="sticky-dcfc-btn" onclick="toggleDcfcFilter(!dcfcOnly)" title="Toggle DC fast charging only (≥ 25 kW)">⚡ DCFC only</button>
     </div>
     <div id="stickyRangeRow">
       <span class="vf-sticky-label">📅 Range</span>
@@ -989,52 +1051,59 @@ permalink: /charging-analytics/
     </div>
   </div>
 
-  <div id="vehicleFilterBtns" style="display:none"></div>
+  <!-- Consolidated filter toolbar: Vehicles + DCFC + Fold on row 1, Date range on row 2 -->
+  <div class="filter-toolbar" id="filterToolbar">
+    <div class="filter-row">
+      <div id="vehicleFilterBtns" style="display:none"></div>
 
-  <!-- DCFC-only filter — restricts every chart/stat below to fast-charging sessions -->
-  <div class="dcfc-filter">
-    <label title="Show only DC fast-charging sessions (average power ≥ 25 kW)">
-      <input type="checkbox" id="dcfcOnlyToggle" onchange="toggleDcfcFilter(this.checked)">
-      <span>⚡ DC fast charging only <small>≥ 25 kW</small></span>
-    </label>
-  </div>
+      <!-- DCFC-only filter — restricts every chart/stat below to fast-charging sessions -->
+      <div class="dcfc-filter">
+        <label title="Show only DC fast-charging sessions (average power ≥ 25 kW)">
+          <input type="checkbox" id="dcfcOnlyToggle" onchange="toggleDcfcFilter(this.checked)">
+          <span>⚡ DC fast only <small>≥ 25 kW</small></span>
+        </label>
+      </div>
 
-  <!-- Date-range filter — scopes every session-driven chart/stat to a period -->
-  <div class="date-filter">
-    <div class="date-filter-presets">
-      <span class="date-filter-label">📅 Range</span>
-      <button type="button" class="dr-preset active" data-preset="all"   onclick="dateRangePreset('all')">All time</button>
-      <button type="button" class="dr-preset"        data-preset="month" onclick="dateRangePreset('month')">This month</button>
-      <button type="button" class="dr-preset"        data-preset="lastmonth" onclick="dateRangePreset('lastmonth')">Last month</button>
-      <button type="button" class="dr-preset"        data-preset="30"    onclick="dateRangePreset('30')">Last 30d</button>
-      <button type="button" class="dr-preset"        data-preset="90"    onclick="dateRangePreset('90')">Last 90d</button>
-      <button type="button" class="dr-preset"        data-preset="ytd"   onclick="dateRangePreset('ytd')">YTD</button>
-      <span class="date-filter-custom">
-        <input type="date" id="drFrom" onchange="dateRangeCustom()" aria-label="From date">
-        <span class="dr-dash">→</span>
-        <input type="date" id="drTo" onchange="dateRangeCustom()" aria-label="To date">
-      </span>
+      <div class="fold-controls">
+        <button id="collapseAllBtn" class="collapse-all-btn" title="Fold every section">⊟ Collapse all</button>
+        <button id="expandAllBtn" class="collapse-all-btn" title="Unfold every section">⊞ Expand all</button>
+      </div>
     </div>
-    <div class="date-filter-status" id="dateFilterStatus" role="status"></div>
-  </div>
 
-  <div class="fold-controls" style="margin:0 0 16px;display:flex;gap:8px;flex-wrap:wrap">
-    <button id="collapseAllBtn" class="collapse-all-btn" title="Fold every section">⊟ Collapse all</button>
-    <button id="expandAllBtn" class="collapse-all-btn" title="Unfold every section">⊞ Expand all</button>
+    <!-- Date-range filter — scopes every session-driven chart/stat to a period -->
+    <div class="filter-row filter-row-range">
+      <div class="date-filter">
+        <div class="date-filter-presets">
+          <span class="date-filter-label">📅 Range</span>
+          <button type="button" class="dr-preset active" data-preset="all"   onclick="dateRangePreset('all')">All time</button>
+          <button type="button" class="dr-preset"        data-preset="month" onclick="dateRangePreset('month')">This month</button>
+          <button type="button" class="dr-preset"        data-preset="lastmonth" onclick="dateRangePreset('lastmonth')">Last month</button>
+          <button type="button" class="dr-preset"        data-preset="30"    onclick="dateRangePreset('30')">Last 30d</button>
+          <button type="button" class="dr-preset"        data-preset="90"    onclick="dateRangePreset('90')">Last 90d</button>
+          <button type="button" class="dr-preset"        data-preset="ytd"   onclick="dateRangePreset('ytd')">YTD</button>
+          <span class="date-filter-custom">
+            <input type="date" id="drFrom" onchange="dateRangeCustom()" aria-label="From date">
+            <span class="dr-dash">→</span>
+            <input type="date" id="drTo" onchange="dateRangeCustom()" aria-label="To date">
+          </span>
+        </div>
+        <div class="date-filter-status" id="dateFilterStatus" role="status"></div>
+      </div>
+    </div>
   </div>
 
   <!-- KPI Strip — populated by JS -->
   <div class="kpi-strip">
     <div class="kpi-card"><span class="kpi-label">Total Energy</span><span class="kpi-value" id="kpi-kwh">—</span></div>
     <div class="kpi-card"><span class="kpi-label">Total Cost</span><span class="kpi-value" id="kpi-cost">—</span></div>
-    <div class="kpi-card"><span class="kpi-label">Gas Savings</span><span class="kpi-value" id="kpi-savings" style="color:#2ecc71">—</span></div>
-    <div class="kpi-card"><span class="kpi-label">Free Energy</span><span class="kpi-value" id="kpi-free" style="color:#2ecc71">—</span></div>
+    <div class="kpi-card"><span class="kpi-label">Gas Savings</span><span class="kpi-value" id="kpi-savings" style="color:var(--good)">—</span></div>
+    <div class="kpi-card"><span class="kpi-label">Free Energy</span><span class="kpi-value" id="kpi-free" style="color:var(--good)">—</span></div>
     <div class="kpi-card"><span class="kpi-label">Sessions</span><span class="kpi-value" id="kpi-sessions">—</span></div>
     <div class="kpi-card"><span class="kpi-label">Avg ¢/kWh</span><span class="kpi-value" id="kpi-cpkwh">—</span></div>
     <div class="kpi-card"><span class="kpi-label">Avg kWh/Session</span><span class="kpi-value" id="kpi-avg-session">—</span></div>
     <div class="kpi-card"><span class="kpi-label">Months Active</span><span class="kpi-value" id="kpi-months">—</span></div>
   </div>
-  <p style="font-size:0.7rem;color:var(--muted);margin:10px 4px 0;line-height:1.55">
+  <p class="kpi-footnote">
     <strong>Avg ¢/kWh</strong> is total cost ÷ energy added to the car. <strong>Home charging cost includes an
     estimated +10%</strong> for wall-side losses (AC→DC): you pay for a little more energy than actually reaches
     the battery, so home ¢/kWh sits ~10% above the raw electricity rate. Adjust <code>home_charge_uplift</code>
@@ -1054,8 +1123,8 @@ permalink: /charging-analytics/
       <span style="background:rgba(93,63,211,0.15);border:1px solid rgba(93,63,211,0.3);border-radius:6px;font-size:0.68rem;font-family:monospace;color:var(--link);padding:2px 10px">{{ latest.label }}</span>
       <div style="margin-left:auto;display:flex;gap:14px;flex-wrap:wrap">
         {% if latest.kwh > 0 %}<span style="font-size:0.72rem;color:var(--muted)"><strong style="color:var(--text)">{{ latest.kwh }}</strong> kWh</span>{% endif %}
-        {% if latest.saving > 0 %}<span style="font-size:0.72rem;color:var(--muted)">saved <strong style="color:#2ecc71">${{ latest.saving }}</strong></span>{% endif %}
-        {% if latest.co2_avoided > 0 %}<span style="font-size:0.72rem;color:var(--muted)"><strong style="color:#2ecc71">{{ latest.co2_avoided }}</strong> kg <span class="imp">(≈ {{ latest.co2_avoided | times: 2.20462 | round }} lb)</span> CO₂ avoided</span>{% endif %}
+        {% if latest.saving > 0 %}<span style="font-size:0.72rem;color:var(--muted)">saved <strong style="color:var(--good)">${{ latest.saving }}</strong></span>{% endif %}
+        {% if latest.co2_avoided > 0 %}<span style="font-size:0.72rem;color:var(--muted)"><strong style="color:var(--good)">{{ latest.co2_avoided }}</strong> kg <span class="imp">(≈ {{ latest.co2_avoided | times: 2.20462 | round }} lb)</span> CO₂ avoided</span>{% endif %}
       </div>
     </div>
     <p style="font-size:0.92rem;line-height:1.75;color:var(--text);margin:0">{{ latest.summary }}</p>
@@ -1084,7 +1153,7 @@ permalink: /charging-analytics/
   <!--  PERSONAL RECORDS                                  -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="records">
-    <h2>Personal Records</h2>
+    <h2>🏆 Personal Records</h2>
     <span>your all-time bests</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1111,7 +1180,7 @@ permalink: /charging-analytics/
   <!--  YEAR AT A GLANCE HEATMAP                          -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="heatmap">
-    <h2>Year at a Glance</h2>
+    <h2>📅 Year at a Glance</h2>
     <span>every charging day since day one</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1127,7 +1196,7 @@ permalink: /charging-analytics/
   <!--  SECTION 1: MONTHLY BREAKDOWN                      -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="monthly">
-    <h2>Monthly Breakdown</h2>
+    <h2>📊 Monthly Breakdown</h2>
     <span>energy, cost &amp; sessions over time</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1180,7 +1249,7 @@ permalink: /charging-analytics/
   <!--  SECTION 2: CHARGING SOURCES                       -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="sources">
-    <h2>Charging Sources</h2>
+    <h2>📍 Charging Sources</h2>
     <span>where you plug in</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1208,24 +1277,12 @@ permalink: /charging-analytics/
   </div>
 
   <div class="chart-full chart-card" style="margin-top:18px">
-    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
       <p class="chart-title" style="margin:0">Location Stats — sessions, energy &amp; cost per charging site</p>
       <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap" id="locViewBtns">
         <button onclick="setLocView('location')" class="loc-view-btn loc-view-active" data-view="location">By Location</button>
         <button onclick="setLocView('provider')" class="loc-view-btn" data-view="provider">By Provider</button>
       </div>
-    </div>
-    <!-- Legend -->
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
-      <span class="badge badge-work">Work</span>
-      <span class="badge badge-home">Home</span>
-      <span class="badge badge-tesla">Tesla SC</span>
-      <span class="badge badge-cp">ChargePoint</span>
-      <span class="badge badge-blink">Blink</span>
-      <span class="badge badge-rivian">Rivian</span>
-      <span class="badge badge-ea">Electrify America</span>
-      <span class="badge badge-wc">WeCharge</span>
-      <span class="badge badge-other">Other</span>
     </div>
     <div style="overflow-x:auto">
       <table class="top-table loc-sort-table" id="locationStatsTable">
@@ -1251,42 +1308,35 @@ permalink: /charging-analytics/
   <!--  SECTION: MILEAGE & GAS PRICE                      -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="mileage">
-    <h2>🚗 Mileage & Fuel Rates</h2>
-    <span>odometer history, miles driven, and gas price over time</span>
+    <h2>🚗 Mileage &amp; Efficiency</h2>
+    <span>odometer history, miles driven &amp; real-world efficiency</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
 
   <div class="chart-grid-2">
     <div class="chart-card">
       <p class="chart-title">Odometer History — miles over time</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)" id="odoCaption">Recorded readings for selected vehicles</p>
+      <p class="chart-sub" id="odoCaption">Recorded readings for selected vehicles</p>
       <div class="chart-wrap" style="height:230px"><canvas id="chartOdometer"></canvas></div>
     </div>
     <div class="chart-card">
       <p class="chart-title">Miles Driven Per Month (estimated from readings)</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)" id="milesCaption">Interpolated between odometer readings</p>
+      <p class="chart-sub" id="milesCaption">Interpolated between odometer readings</p>
       <div class="chart-wrap" style="height:230px"><canvas id="chartMilesPerMonth"></canvas></div>
     </div>
   </div>
 
-  <div class="chart-grid-2" style="margin-top:18px">
-    <div class="chart-card">
-      <p class="chart-title">Gas Price History ($/gal)</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">Assumed price used for savings calculations — update in _data/rates.yml</p>
-      <div class="chart-wrap" style="height:230px"><canvas id="chartGasPriceMileage"></canvas></div>
-    </div>
-    <div class="chart-card">
-      <p class="chart-title">Real Efficiency — mi/kWh (left) · Wh/mi (right)</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">From sessions with FordPass miles_added data · tooltip shows both units</p>
-      <div class="chart-wrap" style="height:230px"><canvas id="chartEfficiencyReal"></canvas></div>
-    </div>
+  <div class="chart-full chart-card" style="margin-top:18px">
+    <p class="chart-title">Real Efficiency — mi/kWh (left) · Wh/mi (right)</p>
+    <p class="chart-sub">From sessions with FordPass miles_added data · tooltip shows both units</p>
+    <div class="chart-wrap" style="height:240px"><canvas id="chartEfficiencyReal"></canvas></div>
   </div>
 
   <!-- ═══════════════════════════════════════════════════ -->
   <!--  SECTION 3: ECONOMICS                              -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="economics">
-    <h2>Economics</h2>
+    <h2>💰 Economics</h2>
     <span>rates, costs &amp; cumulative savings</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1294,12 +1344,14 @@ permalink: /charging-analytics/
   <div class="chart-grid-2">
     <div class="chart-card">
       <p class="chart-title">Gas Price History ($/gal)</p>
+      <p class="chart-sub">Assumed price used for savings calculations — update in _data/rates.yml</p>
       <div class="chart-wrap" style="height:230px">
         <canvas id="chartGasPrice"></canvas>
       </div>
     </div>
     <div class="chart-card">
       <p class="chart-title">Home Electricity Rate (¢/kWh)</p>
+      <p class="chart-sub">Raw utility rate before the +10% wall-side loss uplift</p>
       <div class="chart-wrap" style="height:230px">
         <canvas id="chartElecRate"></canvas>
       </div>
@@ -1324,7 +1376,7 @@ permalink: /charging-analytics/
   <!--  SECTION 4: TRENDS                                 -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="trends">
-    <h2>Trends</h2>
+    <h2>📈 Trends</h2>
     <span>patterns over time</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1362,7 +1414,7 @@ permalink: /charging-analytics/
   <!-- Charging cadence -->
   <div class="chart-grid-2" style="margin-top:18px">
     <div class="chart-card">
-      <p class="chart-title">Charging Cadence — Days Between Plug-ins<span class="new-badge">✨ new</span></p>
+      <p class="chart-title">Charging Cadence — Days Between Plug-ins</p>
       <span class="chart-sub" id="cadenceAvgNote">How frequently a charging day follows another</span>
       <div class="chart-wrap" style="height:240px"><canvas id="chartCadenceHist"></canvas></div>
     </div>
@@ -1377,7 +1429,7 @@ permalink: /charging-analytics/
   <!--  SECTION 5: SESSION DEEP DIVE                      -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="sessions">
-    <h2>Session Deep Dive</h2>
+    <h2>🔍 Session Deep Dive</h2>
     <span>individual session analysis</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1415,7 +1467,7 @@ permalink: /charging-analytics/
   <!--  SECTION 6: SEASON OVER SEASON                     -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="seasonal">
-    <h2>Season Over Season</h2>
+    <h2>❄️ Season Over Season</h2>
     <span>winter cold vs. summer efficiency — year by year</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1432,7 +1484,7 @@ permalink: /charging-analytics/
     </div>
     <div class="chart-card">
       <p class="chart-title">Free Charging Index — % of kWh Charged Free per Month</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted);margin:-4px 0 6px">Stacked: Work vs. other free charging</p>
+      <p class="chart-sub">Stacked: Work vs. other free charging</p>
       <div class="chart-wrap" style="height:220px"><canvas id="chartFreeIndex"></canvas></div>
     </div>
   </div>
@@ -1441,44 +1493,41 @@ permalink: /charging-analytics/
   <!--  SECTION 7: ECONOMICS DEEP DIVE                    -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="economics2">
-    <h2>Economics Deep Dive</h2>
+    <h2>💎 Economics Deep Dive</h2>
     <span>break-even, projections &amp; cost per mile</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
 
   <!-- Break-even hero card -->
-  <div class="chart-card chart-full" style="margin-bottom:18px">
-    <div id="breakevenHero" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;padding:8px 0">
+  <div class="chart-card chart-full breakeven-card" style="margin-bottom:18px">
+    <div id="breakevenHero" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;padding:4px 0">
       <div style="flex:1;min-width:200px">
         <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:6px">Total Gas Savings Since Day One</div>
-        <div id="breakevenValue" style="font-size:2.6rem;font-weight:900;color:#2ecc71;line-height:1">—</div>
+        <div id="breakevenValue" style="font-size:2.6rem;font-weight:900;color:var(--good);line-height:1;font-variant-numeric:tabular-nums">—</div>
         <div id="breakevenSub" style="font-size:0.78rem;color:var(--muted);margin-top:6px">saved vs. driving a gas car</div>
       </div>
       <div style="flex:2;min-width:260px">
         <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:8px">Monthly Savings Projection (trailing 3-month avg)</div>
-        <div id="projectionRow" style="display:flex;gap:16px;flex-wrap:wrap">
-          <div><span style="font-size:1.3rem;font-weight:800;color:var(--text)" id="projMonthly">—</span><br><span style="font-size:0.7rem;color:var(--muted)">avg/month</span></div>
-          <div><span style="font-size:1.3rem;font-weight:800;color:var(--link)" id="projYear">—</span><br><span style="font-size:0.7rem;color:var(--muted)">projected full year</span></div>
-          <div><span style="font-size:1.3rem;font-weight:800;color:#f39c12" id="projLifetime">—</span><br><span style="font-size:0.7rem;color:var(--muted)">projected 5-yr savings</span></div>
+        <div id="projectionRow" style="display:flex;gap:20px;flex-wrap:wrap">
+          <div><span style="font-size:1.3rem;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums" id="projMonthly">—</span><br><span style="font-size:0.7rem;color:var(--muted)">avg/month</span></div>
+          <div><span style="font-size:1.3rem;font-weight:800;color:var(--link);font-variant-numeric:tabular-nums" id="projYear">—</span><br><span style="font-size:0.7rem;color:var(--muted)">projected full year</span></div>
+          <div><span style="font-size:1.3rem;font-weight:800;color:var(--warn);font-variant-numeric:tabular-nums" id="projLifetime">—</span><br><span style="font-size:0.7rem;color:var(--muted)">projected 5-yr savings</span></div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="chart-full chart-card" style="margin-bottom:18px">
-    <p class="chart-title">Cost Per Mile — Monthly Trend (charging cost ÷ estimated miles driven)</p>
-    <div class="chart-wrap" style="height:240px"><canvas id="chartCostPerMile"></canvas></div>
-    <p style="font-size:0.68rem;color:var(--muted);margin-top:8px">† Miles estimated from kWh charged × assumed mi/kWh efficiency for that period. Treat as directional, not odometer-precise.</p>
-  </div>
-
   <div class="chart-grid-2">
     <div class="chart-card">
-      <p class="chart-title">Savings Rate — % of Gas Equivalent Saved Each Month</p>
-      <div class="chart-wrap" style="height:230px"><canvas id="chartSavingsRate2"></canvas></div>
+      <p class="chart-title">Cost Per Mile — Monthly Trend</p>
+      <span class="chart-sub">Charging cost ÷ estimated miles driven</span>
+      <div class="chart-wrap" style="height:240px"><canvas id="chartCostPerMile"></canvas></div>
+      <p style="font-size:0.68rem;color:var(--muted);margin:8px 0 0">† Miles estimated from kWh charged × assumed mi/kWh efficiency for that period. Treat as directional, not odometer-precise.</p>
     </div>
     <div class="chart-card">
       <p class="chart-title">Monthly Savings Projection Trend</p>
-      <div class="chart-wrap" style="height:230px"><canvas id="chartProjection"></canvas></div>
+      <span class="chart-sub">Monthly savings with trailing 3-month rolling average</span>
+      <div class="chart-wrap" style="height:240px"><canvas id="chartProjection"></canvas></div>
     </div>
   </div>
 
@@ -1486,29 +1535,29 @@ permalink: /charging-analytics/
   <div class="chart-full chart-card" style="margin-top:18px;margin-bottom:18px">
     <p class="chart-title">⛽ Gas Price Sensitivity — What If Gas Was $X/gal?</p>
     <span class="chart-sub">Drag the slider to see how your total savings change at different gas prices</span>
-    <div style="display:flex;align-items:center;gap:16px;margin:16px 0 8px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:16px;margin:8px 0 12px;flex-wrap:wrap">
       <span style="font-size:0.72rem;color:var(--muted);white-space:nowrap">Gas price:</span>
       <input type="range" id="gasPriceSlider" min="2.00" max="6.00" step="0.05"
         style="flex:1;min-width:160px;max-width:340px;accent-color:var(--link)">
-      <span style="font-size:1.4rem;font-weight:900;color:#f39c12;min-width:60px" id="gasPriceLabel">$3.26</span>
+      <span style="font-size:1.4rem;font-weight:900;color:var(--warn);min-width:60px;font-variant-numeric:tabular-nums" id="gasPriceLabel">$3.26</span>
       <span style="font-size:0.72rem;color:var(--muted)">vs. your actual avg</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px" id="sensitivityKpis">
-      <div style="background:var(--dash-card);border:1px solid var(--dash-border);border-radius:10px;padding:12px 14px;text-align:center">
+      <div class="inset-stat-box" style="text-align:center">
         <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:4px">Total Savings</div>
-        <div style="font-size:1.25rem;font-weight:900;color:#2ecc71" id="sensTotal">—</div>
+        <div style="font-size:1.25rem;font-weight:900;color:var(--good);font-variant-numeric:tabular-nums" id="sensTotal">—</div>
       </div>
-      <div style="background:var(--dash-card);border:1px solid var(--dash-border);border-radius:10px;padding:12px 14px;text-align:center">
+      <div class="inset-stat-box" style="text-align:center">
         <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:4px">vs. Actual Rates</div>
-        <div style="font-size:1.25rem;font-weight:900" id="sensDelta">—</div>
+        <div style="font-size:1.25rem;font-weight:900;font-variant-numeric:tabular-nums" id="sensDelta">—</div>
       </div>
-      <div style="background:var(--dash-card);border:1px solid var(--dash-border);border-radius:10px;padding:12px 14px;text-align:center">
+      <div class="inset-stat-box" style="text-align:center">
         <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:4px">Avg/Month</div>
-        <div style="font-size:1.25rem;font-weight:900;color:var(--link)" id="sensMonthly">—</div>
+        <div style="font-size:1.25rem;font-weight:900;color:var(--link);font-variant-numeric:tabular-nums" id="sensMonthly">—</div>
       </div>
-      <div style="background:var(--dash-card);border:1px solid var(--dash-border);border-radius:10px;padding:12px 14px;text-align:center">
+      <div class="inset-stat-box" style="text-align:center">
         <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:4px">5-yr Projection</div>
-        <div style="font-size:1.25rem;font-weight:900;color:#f39c12" id="sens5yr">—</div>
+        <div style="font-size:1.25rem;font-weight:900;color:var(--warn);font-variant-numeric:tabular-nums" id="sens5yr">—</div>
       </div>
     </div>
     <div class="chart-wrap" style="height:220px"><canvas id="chartGasSensitivity"></canvas></div>
@@ -1644,6 +1693,7 @@ permalink: /charging-analytics/
       <div class="ga-stat"><span class="ga-stat-label">Would Cost at Home</span><span class="ga-stat-value" id="gaWorkHomeCost">—</span><span class="ga-stat-sub">grid kWh × home rate</span></div>
       <div class="ga-stat"><span class="ga-stat-label">Adjusted EV Total</span><span class="ga-stat-value" id="gaAdjEv">—</span><span class="ga-stat-sub" id="gaAdjEvSub">vs today</span></div>
       <div class="ga-stat"><span class="ga-stat-label">Still Saved vs Gas</span><span class="ga-stat-value" id="gaAdjSave">—</span><span class="ga-stat-sub">even paying for Work</span></div>
+      <div class="ga-stat"><span class="ga-stat-label">Adjusted Discount</span><span class="ga-stat-value" id="gaAdjDiscount">—</span><span class="ga-stat-sub">cheaper than gas</span></div>
       <div class="ga-stat"><span class="ga-stat-label">Adjusted EV ¢/mi</span><span class="ga-stat-value" id="gaAdjCpm">—</span><span class="ga-stat-sub" id="gaAdjCpmSub">vs gas</span></div>
       <div class="ga-stat"><span class="ga-stat-label">Adjusted Break-Even</span><span class="ga-stat-value" id="gaAdjBreakeven">—</span><span class="ga-stat-sub">gas below this beats EV</span></div>
     </div>
@@ -1685,7 +1735,7 @@ permalink: /charging-analytics/
   <!--  SECTION 8: ROAD TRIPS                             -->
   <!-- ═══════════════════════════════════════════════════ -->
   <div class="section-header" id="roadtrips">
-    <h2>Road Trips</h2>
+    <h2>🛣️ Road Trips</h2>
     <span>public charging stops &gt;50 miles from home, clustered within 5-day windows</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -1701,7 +1751,7 @@ permalink: /charging-analytics/
   <!-- ═══════════════════════════════════════════════════ -->
   <div id="vehicleCompSection" style="display:none">
     <div class="section-header" id="vehiclecomp">
-      <h2>Vehicle Comparison</h2>
+      <h2>🔄 Vehicle Comparison</h2>
       <span>head-to-head — only shown when multiple vehicles have data</span>
       <a href="#top" class="back-top-pill">↑ top</a>
     </div>
@@ -1721,7 +1771,7 @@ permalink: /charging-analytics/
 
     <div class="chart-grid-2" style="margin-top:18px">
       <div class="chart-card">
-        <p class="chart-title">Cost per Estimated Mile — Vehicle Comparison<span class="new-badge">✨ new · Jun '26</span></p>
+        <p class="chart-title">Cost per Estimated Mile — Vehicle Comparison</p>
         <div class="chart-wrap" style="height:240px"><canvas id="chartVehicleCpm"></canvas></div>
       </div>
       <div class="chart-card">
@@ -1732,17 +1782,17 @@ permalink: /charging-analytics/
 
     <div class="chart-full chart-card" style="margin-top:18px;margin-bottom:18px">
       <p class="chart-title">Efficiency Comparison — mi/kWh (left) · Wh/mi (right)</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">Only months with FordPass miles_added data — gaps = no real data · hover for both units</p>
+      <p class="chart-sub">Only months with FordPass miles_added data — gaps = no real data · hover for both units</p>
       <div class="chart-wrap" style="height:240px"><canvas id="chartVehicleEfficiency"></canvas></div>
       <p style="font-size:0.68rem;color:var(--muted);margin-top:8px">LFP (Standard Range) chemistry maintains better capacity in cold vs. NCM (GT). Watch for winter divergence.</p>
     </div>
 
     <!-- ── LFP vs NCM battery-chemistry comparison (only shown when BOTH chemistries have data) ── -->
     <div id="chemCompSection" style="display:none;margin-top:8px">
-      <p class="chart-title" style="font-size:0.95rem;border-top:2px solid var(--dash-border);padding-top:18px;margin-bottom:2px">
-        🔋 Battery Chemistry — LFP vs NCM<span class="new-badge">✨ new · Aug '26</span>
+      <p class="chart-title" style="font-size:0.95rem;border-top:2px solid var(--dash-border);padding-top:18px;margin-bottom:3px">
+        🔋 Battery Chemistry — LFP vs NCM
       </p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted);margin:0 0 14px">
+      <p class="chart-sub" style="margin:0 0 14px">
         Standard Range (LFP) vs GT (NCM) — both owners combined — how the two chemistries differ in real-world use
       </p>
 
@@ -1751,12 +1801,12 @@ permalink: /charging-analytics/
       <div class="chart-grid-2">
         <div class="chart-card">
           <p class="chart-title">Charge-to-Full Behavior — Unplug SOC</p>
-          <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">LFP is designed to hit 100% regularly; NCM is kept near 80% for longevity. % of each chemistry's sessions with a recorded unplug SOC.</p>
+          <p class="chart-sub">LFP is designed to hit 100% regularly; NCM is kept near 80% for longevity. % of each chemistry's sessions with a recorded unplug SOC.</p>
           <div class="chart-wrap" style="height:240px"><canvas id="chartChemSocEnd"></canvas></div>
         </div>
         <div class="chart-card">
           <p class="chart-title">Real Efficiency Distribution — mi/kWh</p>
-          <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">Lighter LFP SR vs heavier performance NCM GT. % of each chemistry's FordPass-metered sessions.</p>
+          <p class="chart-sub">Lighter LFP SR vs heavier performance NCM GT. % of each chemistry's FordPass-metered sessions.</p>
           <div class="chart-wrap" style="height:240px"><canvas id="chartChemEfficiency"></canvas></div>
         </div>
       </div>
@@ -1768,7 +1818,7 @@ permalink: /charging-analytics/
   <!-- ═══════════════════════════════════════════════════ -->
   <div id="detailSection">
     <div class="section-header" id="sessiondetail">
-      <h2>Session Detail</h2>
+      <h2>🔬 Session Detail</h2>
       <span id="detailSessionCount">charging behavior — timing, SOC &amp; battery health</span>
       <a href="#top" class="back-top-pill">↑ top</a>
     </div>
@@ -1800,7 +1850,7 @@ permalink: /charging-analytics/
         <div class="chart-wrap" style="height:230px"><canvas id="chartDuration"></canvas></div>
       </div>
       <div class="chart-card">
-        <p class="chart-title">Avg Charge Rate by Location (kW)<span class="new-badge">✨ new · Jun '26</span></p>
+        <p class="chart-title">Avg Charge Rate by Location (kW)</p>
         <span class="chart-sub">energy_kwh ÷ duration — includes idle time for Work &amp; Home overnight</span>
         <div class="chart-wrap" style="height:230px"><canvas id="chartAvgRate"></canvas></div>
       </div>
@@ -1809,7 +1859,7 @@ permalink: /charging-analytics/
     <!-- Charging speed spectrum -->
     <div class="chart-grid-2" style="margin-bottom:18px">
       <div class="chart-card">
-        <p class="chart-title">Charging Speed Mix — Energy by Tier<span class="new-badge">✨ new</span></p>
+        <p class="chart-title">Charging Speed Mix — Energy by Tier</p>
         <span class="chart-sub">kWh delivered in each speed band — Level 2 vs DC fast (avg kW incl. idle)</span>
         <div class="chart-wrap" style="height:240px"><canvas id="chartSpeedMixEnergy"></canvas></div>
       </div>
@@ -1836,24 +1886,24 @@ permalink: /charging-analytics/
 
     <!-- When do I charge — day × hour heatmap -->
     <div class="chart-full chart-card" style="margin-bottom:18px">
-      <p class="chart-title">When Do I Charge? — Hour × Day of Week<span class="new-badge">✨ new · Jun '26</span></p>
+      <p class="chart-title">When Do I Charge? — Hour × Day of Week</p>
       <span class="chart-sub">Darker = more sessions starting at that hour/day — only sessions with recorded start time</span>
-      <div id="chargingWhenGrid" style="margin-top:14px;overflow-x:auto"></div>
+      <div id="chargingWhenGrid" style="margin-top:4px;overflow-x:auto"></div>
     </div>
 
     <!-- Battery health -->
     <div class="chart-full chart-card" style="margin-bottom:18px">
       <p class="chart-title">Estimated Usable Battery — Session by Session</p>
       <span class="chart-sub">energy_kwh ÷ (soc_added ÷ 100) — should stay near rated UBE. Downward drift = degradation. ⚠ Noise expected; trend matters more than individual points.</span>
-      <div style="display:flex;gap:20px;flex-wrap:wrap;margin:12px 0 16px">
-        <div id="ubeCardGT" style="display:none;background:var(--dash-card);border:1px solid var(--dash-border);border-radius:10px;padding:12px 18px;min-width:180px">
-          <div style="font-size:0.66rem;text-transform:uppercase;color:var(--muted);margin-bottom:4px">GT Rated UBE</div>
-          <div style="font-size:1.4rem;font-weight:900;color:#0288d1">91.7 kWh</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 16px">
+        <div id="ubeCardGT" class="inset-stat-box" style="display:none;min-width:180px">
+          <div style="font-size:0.66rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:4px">GT Rated UBE</div>
+          <div style="font-size:1.4rem;font-weight:900;color:#0288d1;font-variant-numeric:tabular-nums">91.7 kWh</div>
           <div style="font-size:0.68rem;color:var(--muted);margin-top:2px">NCM extended range</div>
         </div>
-        <div id="ubeCardSR" style="display:none;background:var(--dash-card);border:1px solid var(--dash-border);border-radius:10px;padding:12px 18px;min-width:180px">
-          <div style="font-size:0.66rem;text-transform:uppercase;color:var(--muted);margin-bottom:4px">SR Rated UBE</div>
-          <div style="font-size:1.4rem;font-weight:900;color:#7b1fa2">72.6 kWh</div>
+        <div id="ubeCardSR" class="inset-stat-box" style="display:none;min-width:180px">
+          <div style="font-size:0.66rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:4px">SR Rated UBE</div>
+          <div style="font-size:1.4rem;font-weight:900;color:var(--link);font-variant-numeric:tabular-nums">72.6 kWh</div>
           <div style="font-size:0.68rem;color:var(--muted);margin-top:2px">LFP 2026</div>
         </div>
       </div>
@@ -1880,7 +1930,7 @@ permalink: /charging-analytics/
   <!-- ═══════════════════════════════════════════════════ -->
   <div id="efficiencySection" style="display:none">
     <div class="section-header" id="efficiency">
-      <h2>Real-World Efficiency</h2>
+      <h2>⚡ Real-World Efficiency</h2>
       <span id="effSessionCount">from FordPass miles_added data</span>
       <a href="#top" class="back-top-pill">↑ top</a>
     </div>
@@ -1901,7 +1951,7 @@ permalink: /charging-analytics/
     </div>
 
     <div class="chart-full chart-card" style="margin-bottom:18px">
-      <p class="chart-title">Energy In vs. Range Added — efficiency cloud<span class="new-badge">✨ new</span></p>
+      <p class="chart-title">Energy In vs. Range Added — efficiency cloud</p>
       <span class="chart-sub">Each dot is one session. Diagonal guides mark 2 / 3 / 4 mi/kWh — dots above a line beat that efficiency.</span>
       <div class="chart-wrap" style="height:300px"><canvas id="chartEnergyVsRange"></canvas></div>
     </div>
@@ -1980,21 +2030,21 @@ permalink: /charging-analytics/
       </div>
       <div class="chart-grid-2" style="margin-bottom:18px">
         <div class="chart-card">
-          <p class="chart-title">🌡️ Efficiency vs. Temperature<span class="new-badge">✨ new · Jun '26</span></p>
-          <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">mi/kWh at each session's ambient temperature — cold weather penalty clearly visible</p>
+          <p class="chart-title">🌡️ Efficiency vs. Temperature</p>
+          <p class="chart-sub">mi/kWh at each session's ambient temperature — cold weather penalty clearly visible</p>
           <div class="chart-wrap" style="height:260px"><canvas id="chartEffVsTemp"></canvas></div>
           <p style="font-size:0.68rem;color:var(--muted);margin-top:6px">† Temperatures from Open-Meteo ERA5 outdoor ambient. Home sessions charged in garage — actual battery temp may be warmer in winter, cooler in summer.</p>
         </div>
         <div class="chart-card">
           <p class="chart-title">🌡️ Monthly Avg Temperature vs. Efficiency</p>
-          <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">Seasonal pattern — both axes move together in winter</p>
+          <p class="chart-sub">Seasonal pattern — both axes move together in winter</p>
           <div class="chart-wrap" style="height:260px"><canvas id="chartTempVsEffMonth"></canvas></div>
         </div>
       </div>
 
       <div class="chart-full chart-card" style="margin-bottom:18px">
         <p class="chart-title">🌡️ Temperature at Charging — Monthly Distribution</p>
-        <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">What outdoor temperatures you've charged in — min, avg, max per month</p>
+        <p class="chart-sub">What outdoor temperatures you've charged in — min, avg, max per month</p>
         <div class="chart-wrap" style="height:240px"><canvas id="chartTempByMonth"></canvas></div>
         <p style="font-size:0.68rem;color:var(--muted);margin-top:6px">† All sessions included regardless of location. Outdoor ambient temperature from Open-Meteo ERA5 historical archive.</p>
       </div>
@@ -2006,7 +2056,7 @@ permalink: /charging-analytics/
   <div id="hm-tip" style="position:fixed;top:0;left:0;background:rgba(0,0,0,0.82);color:#fff;padding:5px 10px;border-radius:6px;font-size:11px;pointer-events:none;display:none;z-index:9999;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.25);will-change:transform;"></div>
 
   <div class="section-header" id="map">
-    <h2>Charging Locations Map</h2>
+    <h2>🗺️ Charging Locations Map</h2>
     <span>energy added at each location — circle size ∝ kWh</span>
     <a href="#top" class="back-top-pill">↑ top</a>
   </div>
@@ -2582,19 +2632,25 @@ function buildVehicleFilter() {
 
   if (allVehicles.length < 2) {
     el.style.display = 'none';
-    // Hide only the vehicle row, keep nav row
-    if (stickyRow) stickyRow.style.display = 'none';
+    // Keep sticky vehicle row visible if DCFC pill is inside it, hiding just the Vehicle label
+    if (stickyRow) {
+      const lbl = stickyRow.querySelector('.vf-sticky-label');
+      if (lbl) lbl.style.display = 'none';
+    }
   } else {
     // Build inline vehicle buttons
     el.style.display = 'flex';
     el.innerHTML = '';
     ['all', ...allVehicles].forEach(v => el.appendChild(makeVfBtn(v)));
 
-    // Build sticky vehicle row buttons
+    // Build sticky vehicle row buttons (inserted before #stickyDcfcBtn so DCFC stays on the right)
     if (stickyRow) {
       stickyRow.style.display = 'flex';
+      const lbl = stickyRow.querySelector('.vf-sticky-label');
+      if (lbl) lbl.style.display = '';
       stickyRow.querySelectorAll('.vf-btn').forEach(b => b.remove());
-      ['all', ...allVehicles].forEach(v => stickyRow.appendChild(makeVfBtn(v)));
+      const dcfcAnchor = document.getElementById('stickyDcfcBtn');
+      ['all', ...allVehicles].forEach(v => stickyRow.insertBefore(makeVfBtn(v), dcfcAnchor));
     }
   }
 
@@ -2662,6 +2718,11 @@ function toggleDcfcFilter(on){
   const cb = document.getElementById('dcfcOnlyToggle'); if (cb) cb.checked = dcfcOnly; // keep UI in sync (also when driven by the print report)
   const lbl = document.querySelector('.dcfc-filter label');
   if (lbl) lbl.classList.toggle('dcfc-active', dcfcOnly);
+  const stickyBtn = document.getElementById('stickyDcfcBtn');
+  if (stickyBtn) {
+    stickyBtn.classList.toggle('active', dcfcOnly);
+    stickyBtn.setAttribute('aria-pressed', String(dcfcOnly));
+  }
   toggleVehicle(); // undefined arg → re-apply filters only
 }
 
@@ -3266,42 +3327,7 @@ mkChart('chartMonthlySourceSplit', {
     });
   }
 
-  // Chart 3: Gas price history (duplicate of chartGasPrice in economics, here in mileage section)
-  if (document.getElementById('chartGasPriceMileage')) {
-    mkChart('chartGasPriceMileage', {
-      type: 'line',
-      data: {
-        labels: gasSavingsRates.map(r => r.date),
-        datasets: [{
-          label: '$/gal assumed for savings calc',
-          data: gasSavingsRates.map(r => r.gas_price),
-          borderColor: '#f39c12', backgroundColor: 'rgba(243,156,18,0.10)',
-          borderWidth: 2, tension: 0.3, fill: true,
-          pointRadius: ctx => ctx.dataIndex === ctx.dataset.data.length - 1 ? 5 : 2.5,
-          pointHoverRadius: 6, pointBackgroundColor: '#f39c12', pointBorderWidth: 0
-        }]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        layout: { padding: { top: 16, right: 26 } },
-        plugins: {
-          legend: { display: false },
-          datalabels: { display: ctx => ctx.dataIndex === ctx.dataset.data.length - 1,
-                        anchor: 'end', align: 'top', offset: 6, color: '#f39c12',
-                        font: { size: 12, weight: 'bold' }, formatter: v => '$' + v.toFixed(2) },
-          tooltip: { callbacks: { label: ctx => ` $${ctx.parsed.y.toFixed(2)}/gal` } }
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: tc(), maxRotation: 40, minRotation: 30 } },
-          y: { grid: { color: gc() }, ticks: { color: tc(), callback: v => '$' + v.toFixed(2) },
-               title: { display: true, text: '$/gal', color: '#888' },
-               suggestedMin: 2.5, suggestedMax: 5.0 }
-        }
-      }
-    });
-  }
-
-  // Chart 4: Real efficiency — dual axis: mi/kWh (left) and Wh/mi (right)
+  // Chart 3: Real efficiency — dual axis: mi/kWh (left) and Wh/mi (right)
   // Data is stored as kWh/100mi; convert: mi/kWh = 100/x, Wh/mi = x*10
   if (document.getElementById('chartEfficiencyReal')) {
     const vehiclesInData = [...new Set(sl.map(s => s.vehicle))].sort(vehicleSort);
@@ -3950,8 +3976,8 @@ mkChart('chartHistogram', {
     <td>${s.date}</td>
     <td><span class="badge ${badgeClass(s.bucket)}">${s.bucket}</span></td>
     <td><strong>${s.kwh}</strong></td>
-    <td>${s.cost < 0.005 ? '<span style="color:#2ecc71">Free</span>' : fmtUSD(s.cost)}</td>
-    <td style="color:${s.saving >= 0 ? '#2ecc71' : s.saving <= -5 ? '#e74c3c' : '#f39c12'};font-weight:700">${fmtUSD(s.saving)}</td>
+    <td>${s.cost < 0.005 ? '<span style="color:var(--good);font-weight:600">Free</span>' : fmtUSD(s.cost)}</td>
+    <td style="color:${s.saving >= 0 ? 'var(--good)' : s.saving <= -5 ? 'var(--bad)' : 'var(--warn)'};font-weight:700">${fmtUSD(s.saving)}</td>
   </tr>
 `).join('');
 
@@ -4147,38 +4173,6 @@ mkChart('chartHistogram', {
         x: { grid: { display: false }, ticks: { color: tc() } },
         y: { grid: { color: gc() }, ticks: { color: tc(), callback: v => v + '¢' }, beginAtZero: true,
              title: { display: true, text: '¢/mile (est.)', color: '#888' } }
-      }
-    }
-  });
-
-  // Savings rate % (savings / gasEquiv)
-  mkChart('chartSavingsRate2', {
-    type: 'bar',
-    data: {
-      labels: allMonths.map(monthLabel),
-      datasets: [{
-        data: allMonths.map(m => {
-          const ge = monthly[m].gasEquiv;
-          return ge > 0 ? +((monthly[m].saving / ge) * 100).toFixed(1) : 0;
-        }),
-        backgroundColor: ctx => {
-          const m   = allMonths[ctx.dataIndex];
-          const pct = m && monthly[m]?.gasEquiv > 0 ? monthly[m].saving / monthly[m].gasEquiv * 100 : 0;
-          return pct >= 70 ? '#2ecc71' : pct >= 40 ? '#f39c12' : '#e74c3c';
-        },
-        borderRadius: 6
-      }]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false }, datalabels: { display: false },
-        tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(1)}% saved vs. gas` } }
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: tc() } },
-        y: { grid: { color: gc() }, ticks: { color: tc(), callback: v => v + '%' }, beginAtZero: true,
-             title: { display: true, text: '% of gas cost saved', color: '#888' } }
       }
     }
   });
@@ -4538,6 +4532,7 @@ mkChart('chartHistogram', {
     $('gaAdjEv',         fmtUSD(adjEV));
     $('gaAdjEvSub',      'vs ' + fmtUSD(totEV) + ' today');
     $('gaAdjSave',       fmtUSD(adjSave));
+    $('gaAdjDiscount',   totGas > 0 ? Math.round(adjSave / totGas * 100) + '%' : '—');
     $('gaAdjCpm',        totMiles > 0 ? adjCpm.toFixed(1) + '¢' : '—');
     $('gaAdjCpmSub',     totMiles > 0 ? 'vs gas ' + (totGas / totMiles * 100).toFixed(1) + '¢' : 'vs gas');
     $('gaAdjBreakeven',  totGallons > 0 ? '$' + adjBreakeven.toFixed(2) + '/gal' : '—');
@@ -4748,7 +4743,7 @@ mkChart('chartHistogram', {
       const dateRange  = trip.length === 1 ? firstDate : firstDate + ' – ' + trip[trip.length-1].date;
       const isFree     = cost < 0.01;
       // green if it saved, amber if it lost under $5, red if it lost $5+ (matches Top-10 table)
-      const savingColor = saving >= 0 ? C_GREEN : saving <= -5 ? C_RED : C_AMBER;
+      const savingColor = saving >= 0 ? 'var(--good)' : saving <= -5 ? 'var(--bad)' : 'var(--warn)';
 
       // Trip annotation
       const note = tripNote(firstDate);
@@ -4786,9 +4781,9 @@ mkChart('chartHistogram', {
           : timeDiff === 0
             ? 'Same as gas'
             : `${fmtMins(Math.abs(timeDiff))} faster than gas`;
-      const timeDiffColor = timeDiff === null ? '#888'
-        : timeDiff > 0 ? C_AMBER
-        : C_GREEN;
+      const timeDiffColor = timeDiff === null ? 'var(--muted)'
+        : timeDiff > 0 ? 'var(--warn)'
+        : 'var(--good)';
 
       // Format charge time
       const chargeTimeStr = !hasChargeTimes
@@ -4805,7 +4800,7 @@ mkChart('chartHistogram', {
       const tripGasCould    = trip.reduce((a,s) => a + (s.co2GasCould    || 0), 0);
       const co2BadgeHtml = tripNetAvoided > 0.5 ? `
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-          <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(46,204,113,0.1);border:1px solid rgba(46,204,113,0.25);border-radius:6px;padding:3px 8px;font-size:0.68rem;color:#2ecc71;font-weight:700">
+          <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.28);border-radius:6px;padding:3px 8px;font-size:0.68rem;color:var(--good);font-weight:700">
             🌿 ${tripNetAvoided.toFixed(1)} kg CO₂ avoided${impLb(tripNetAvoided)}
           </span>
           <span style="font-size:0.68rem;color:var(--muted)">grid: ${tripGridEmit.toFixed(1)} kg${impLb(tripGridEmit)} · gas equiv: ${tripGasCould.toFixed(1)} kg${impLb(tripGasCould)}</span>
@@ -4840,7 +4835,7 @@ mkChart('chartHistogram', {
             <span class="itin-arrow" style="display:inline-block;transition:transform 0.2s;transform:rotate(0deg);font-style:normal;font-size:0.75rem">▶</span>
             Itinerary <span style="font-weight:400;opacity:0.6">(${note.itinerary.length} stops)</span>
           </summary>
-          <div style="margin-top:8px;padding:10px 12px;background:rgba(0,0,0,0.03);border-radius:8px;border-left:3px solid var(--dash-border)">
+          <div style="margin-top:8px;padding:10px 12px;background:var(--inset-bg);border-radius:8px;border-left:3px solid var(--dash-border)">
             ${note.itinerary.map((stop, si) => `
               <div style="display:flex;gap:10px;align-items:flex-start;${si < note.itinerary.length-1 ? 'margin-bottom:6px' : ''}">
                 <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:2px">
@@ -4873,7 +4868,7 @@ mkChart('chartHistogram', {
           </div>
           <div style="text-align:center">
             <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:3px">Cost</div>
-            <div style="font-weight:800;font-size:1rem">${isFree ? '<span style="color:'+C_GREEN+'">Free</span>' : fmtUSD(cost)}</div>
+            <div style="font-weight:800;font-size:1rem">${isFree ? '<span style="color:var(--good)">Free</span>' : fmtUSD(cost)}</div>
           </div>
           <div style="text-align:center">
             <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:3px">Saved vs Gas</div>
@@ -5010,15 +5005,18 @@ mkChart('chartHistogram', {
       cardsEl.innerHTML = vehiclesInData.map(v => {
         const st = vehStats[v];
         const c  = vehColorMap[v];
-        return `<div style="background:var(--dash-card);border:2px solid ${c}40;border-radius:12px;padding:18px 16px">
-          <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${c};margin-bottom:12px;border-bottom:1px solid ${c}30;padding-bottom:8px">${v}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        return `<div style="background:var(--dash-card);border:1px solid var(--dash-border);border-top:3px solid ${c};border-radius:12px;padding:16px">
+          <div style="display:flex;align-items:center;gap:8px;font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text);margin-bottom:12px;border-bottom:1px solid var(--dash-border);padding-bottom:8px">
+            <span style="width:10px;height:10px;border-radius:50%;background:${c};flex-shrink:0;box-shadow:0 0 0 1px rgba(128,128,128,0.25)"></span>
+            <span>${v}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-variant-numeric:tabular-nums">
             <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Total kWh</div><div style="font-weight:800;font-size:1.1rem">${st.kwh.toFixed(1)}</div></div>
             <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Sessions</div><div style="font-weight:800;font-size:1.1rem">${st.sessions}</div></div>
             <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Avg kWh</div><div style="font-weight:800;font-size:1.1rem">${st.avgKwh.toFixed(1)}</div></div>
             <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">¢/mile (est)</div><div style="font-weight:800;font-size:1.1rem">${st.cpm.toFixed(2)}¢</div></div>
             <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Total Cost</div><div style="font-weight:800;font-size:1.1rem">${fmtUSD(st.cost)}</div></div>
-            <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Gas Savings</div><div style="font-weight:800;font-size:1.1rem;color:#2ecc71">${fmtUSD(st.saving)}</div></div>
+            <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Gas Savings</div><div style="font-weight:800;font-size:1.1rem;color:var(--good)">${fmtUSD(st.saving)}</div></div>
           </div>
         </div>`;
       }).join('');
@@ -5226,17 +5224,17 @@ mkChart('chartHistogram', {
           const st = chemStats[k];
           const eff100  = st.pct100 == null ? '—' : st.pct100.toFixed(0) + '%';
           const effVal  = st.avgEff == null ? '—' : st.avgEff.toFixed(2);
-          return `<div style="background:var(--dash-card);border:2px solid ${m.color}55;border-radius:12px;padding:18px 16px">
-            <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;border-bottom:1px solid ${m.color}30;padding-bottom:8px">
-              <span style="font-size:0.8rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:${m.color}">${k}</span>
+          return `<div style="background:var(--dash-card);border:1px solid var(--dash-border);border-top:3px solid ${m.color};border-radius:12px;padding:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;border-bottom:1px solid var(--dash-border);padding-bottom:8px">
+              <span style="display:inline-flex;align-items:center;gap:7px;font-size:0.82rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text)"><span style="width:10px;height:10px;border-radius:50%;background:${m.color};flex-shrink:0"></span>${k}</span>
               <span style="font-size:0.68rem;color:var(--muted)">${m.full}</span>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-variant-numeric:tabular-nums">
               <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Usable kWh</div><div style="font-weight:800;font-size:1.1rem">${m.ube}</div></div>
               <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Sessions</div><div style="font-weight:800;font-size:1.1rem">${st.sessions}</div></div>
               <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Avg kWh</div><div style="font-weight:800;font-size:1.1rem">${st.avgKwh.toFixed(1)}</div></div>
               <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Avg mi/kWh</div><div style="font-weight:800;font-size:1.1rem">${effVal}</div></div>
-              <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Charged to 100%</div><div style="font-weight:800;font-size:1.1rem;color:${m.color}">${eff100}</div></div>
+              <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Charged to 100%</div><div style="font-weight:800;font-size:1.1rem;color:var(--text)">${eff100}</div></div>
               <div><div style="font-size:0.65rem;text-transform:uppercase;color:var(--muted)">Guidance</div><div style="font-weight:700;font-size:0.72rem;line-height:1.25;margin-top:2px">${m.guidance}</div></div>
             </div>
           </div>`;
@@ -6731,7 +6729,7 @@ function buildGasSensitivity(sl) {
     if (totEl) totEl.textContent = safe(d.total, fmtUSD);
     if (deltaEl) {
       deltaEl.textContent = safe(delta, v => (v >= 0 ? '+' : '') + fmtUSD(v));
-      deltaEl.style.color = delta >= 0 ? '#2ecc71' : '#e74c3c';
+      deltaEl.style.color = delta >= 0 ? 'var(--good)' : 'var(--bad)';
     }
     if (moEl) moEl.textContent = safe(d.monthlyAvg, v => fmtUSD(v) + '/mo');
     if (yrEl) yrEl.textContent = safe(d.proj5yr, fmtUSD);
@@ -6952,7 +6950,7 @@ function buildPerspectiveCards(sl) {
    ════════════════════════════════════════════════════════ */
 function initStickyBar() {
   const stickyBar    = document.getElementById('vehicleFilterSticky');
-  const inlineFilter = document.getElementById('vehicleFilterBtns');
+  const inlineFilter = document.getElementById('filterToolbar') || document.getElementById('vehicleFilterBtns');
   if (!stickyBar) return;
 
   // ── Measure site nav height for sticky bar positioning ──
@@ -7308,7 +7306,7 @@ function renderLocationStats() {
 
   tbody.innerHTML = rows.map((d, i) => {
     const freeCell = d.free > 0
-      ? `<span style="color:#2ecc71">${d.free} (${Math.round(d.free/d.sessions*100)}%)</span>`
+      ? `<span style="color:var(--good);font-weight:600">${d.free} (${Math.round(d.free/d.sessions*100)}%)</span>`
       : '<span style="color:var(--muted)">—</span>';
     const rowColor = 'color:inherit';
     return `<tr style="${rowColor}">
@@ -7318,8 +7316,8 @@ function renderLocationStats() {
       <td style="text-align:center">${freeCell}</td>
       <td style="text-align:right"><strong>${d.kwh.toFixed(1)}</strong> kWh</td>
       <td style="text-align:right">${d.avgKwh.toFixed(1)} kWh</td>
-      <td style="text-align:right">${d.cost < 0.01 ? '<span style="color:#2ecc71">Free</span>' : fmtUSD(d.cost)}</td>
-      <td style="text-align:right">${d.avgCost < 0.005 ? '<span style="color:#2ecc71">Free</span>' : fmtUSD(d.avgCost)}</td>
+      <td style="text-align:right">${d.cost < 0.01 ? '<span style="color:var(--good);font-weight:600">Free</span>' : fmtUSD(d.cost)}</td>
+      <td style="text-align:right">${d.avgCost < 0.005 ? '<span style="color:var(--good);font-weight:600">Free</span>' : fmtUSD(d.avgCost)}</td>
     </tr>`;
   }).join('');
 }
@@ -7652,7 +7650,7 @@ window.addEventListener('themeChanged', () => {
       if (sc.ticks && !isCoded) sc.ticks.color = isRadial ? '#999' : tc();
       if (sc.grid)              sc.grid.color  = gc();
       if (sc.pointLabels)       sc.pointLabels.color = tc();
-      if (sc.title && !isCoded)  sc.title.color = '#888';
+      if (sc.title && !isCoded)  sc.title.color = tc();
     });
     // Update dataset borderColor for donut/polar (segment borders match background)
     chart.data.datasets.forEach(ds => {
@@ -7693,7 +7691,7 @@ const PRINT_SECTIONS = [
   { id: 'heatmap',      label: 'Year at a Glance',       icon: '📅' },
   { id: 'monthly',      label: 'Monthly Breakdown',      icon: '📊' },
   { id: 'sources',      label: 'Charging Sources',       icon: '📍' },
-  { id: 'mileage',      label: 'Mileage & Fuel Rates',   icon: '🚗' },
+  { id: 'mileage',      label: 'Mileage & Efficiency',   icon: '🚗' },
   { id: 'economics',    label: 'Economics',              icon: '💰' },
   { id: 'trends',       label: 'Trends',                 icon: '📈' },
   { id: 'sessions',     label: 'Session Deep Dive',      icon: '🔍' },
@@ -7701,7 +7699,7 @@ const PRINT_SECTIONS = [
   { id: 'economics2',   label: 'Economics Deep Dive',    icon: '💎' },
   { id: 'co2',          label: 'CO₂ Avoidance',          icon: '🌿' },
   { id: 'gasavoid',     label: 'Gas Avoidance',          icon: '⛽' },
-  { id: 'roadtrips',    label: 'Road Trips',             icon: '🚗' },
+  { id: 'roadtrips',    label: 'Road Trips',             icon: '🛣️' },
   { id: 'vehiclecomp',  label: 'Vehicle Comparison',     icon: '🔄' },
   { id: 'sessiondetail',label: 'Session Detail',         icon: '🔬' },
   { id: 'efficiency',   label: 'Real-World Efficiency',  icon: '⚡' },
@@ -7916,7 +7914,7 @@ function _sectionBody(hdr) {
 }
 function setSectionCollapsed(hdr, collapse, skipSave) {
   hdr.classList.toggle('collapsed', collapse);
-  if (hdr._syncCollapseLbl) hdr._syncCollapseLbl();   // keep this section's pill label in sync
+  hdr.setAttribute('aria-expanded', String(!collapse));
   _sectionBody(hdr).forEach(el => { el.classList.toggle('sec-folded', collapse); });
   if (!collapse) {
     // Map re-fit runs OUTSIDE rAF: _settleMap() is setInterval-based so it still
@@ -7967,8 +7965,12 @@ function initSectionColors() {
   // after Efficiency in the nav — so keying off the DOM broke the sequence.)
   document.querySelectorAll('#stickyNavRow a[href^="#"]').forEach((a, i) => {
     const c = SECTION_PALETTE[i % SECTION_PALETTE.length];
+    const href = a.getAttribute('href');
     a.style.setProperty('--sec-color', c);
-    const sec = document.getElementById(a.getAttribute('href').slice(1));
+    // Match the same legend dot on the top section-nav pill
+    const topPill = document.querySelector('.section-nav a[href="' + href + '"]');
+    if (topPill) topPill.style.setProperty('--sec-color', c);
+    const sec = document.getElementById(href.slice(1));
     if (sec) sec.style.setProperty('--sec-color', c);
   });
 }
@@ -7977,29 +7979,24 @@ function initCollapsible() {
   const saved = _loadCollapse();
   document.querySelectorAll('.section-header[id]').forEach(hdr => {
     hdr.classList.add('collapsible');
-    // Per-section fold/unfold pill, grouped with the ↑ top / ⤢ tab pills.
-    const cbtn = document.createElement('button');
-    cbtn.type = 'button';
-    cbtn.className = 'section-collapse-btn back-top-pill';
-    const syncLbl = () => {
-      const collapsed = hdr.classList.contains('collapsed');
-      cbtn.textContent = collapsed ? '▸ expand' : '▾ collapse';
-      cbtn.title = collapsed ? 'Expand this section' : 'Collapse this section';
-    };
-    hdr._syncCollapseLbl = syncLbl;
-    cbtn.addEventListener('click', e => {
-      e.stopPropagation();
+    hdr.setAttribute('tabindex', '0');
+    hdr.setAttribute('role', 'button');
+    hdr.setAttribute('aria-expanded', 'true');
+    hdr.title = 'Click to collapse or expand section';
+    hdr.addEventListener('click', e => {
+      if (e.target.closest('a, button, input')) return; // let the ↑ top / ⤢ tab pills work
       setSectionCollapsed(hdr, !hdr.classList.contains('collapsed'));
       _updateCollapseBtns();
     });
-    _sectionActions(hdr).appendChild(cbtn);
-    hdr.addEventListener('click', e => {
-      if (e.target.closest('a, button, input')) return; // let the ↑ top / ⤢ tab / fold pills work
-      setSectionCollapsed(hdr, !hdr.classList.contains('collapsed'));
-      _updateCollapseBtns();
+    hdr.addEventListener('keydown', e => {
+      if (e.target !== hdr) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setSectionCollapsed(hdr, !hdr.classList.contains('collapsed'));
+        _updateCollapseBtns();
+      }
     });
     if (saved.has(hdr.id)) setSectionCollapsed(hdr, true, true);
-    syncLbl();
   });
   const setAll = collapse => {
     document.querySelectorAll('.section-header[id]').forEach(h => setSectionCollapsed(h, collapse, true));
