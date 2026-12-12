@@ -212,6 +212,11 @@ permalink: /charging-analytics/
   .date-filter-status { font-size: 0.72rem; color: var(--link); font-weight: 600; margin-top: 7px; }
   .date-filter-status:empty { display: none; }
   .date-filter-status.dr-warn { color: #e8850c; }
+  /* Leave filters accessible while hiding every result, including folded sections. */
+  .analytics-container.no-sessions > .kpi-strip,
+  .analytics-container.no-sessions > .kpi-strip ~ *,
+  .analytics-container.no-sessions > .section-nav,
+  .analytics-container.no-sessions > .fold-controls { display: none !important; }
   .vf-btn {
     background: var(--dash-card); border: 1px solid var(--dash-border);
     padding: 5px 14px; border-radius: 20px; font-size: 0.76rem;
@@ -847,6 +852,7 @@ permalink: /charging-analytics/
 
   /* ── Print / PDF Report ── */
   #printFab   { display: flex; }
+  #printFab:disabled { display: none; }
   #printPanel { display: none; flex-direction: column; }
   #printPanel.open { display: flex; }
 
@@ -1009,10 +1015,10 @@ permalink: /charging-analytics/
         <input type="date" id="drTo" onchange="dateRangeCustom()" aria-label="To date">
       </span>
     </div>
-    <div class="date-filter-status" id="dateFilterStatus"></div>
+    <div class="date-filter-status" id="dateFilterStatus" role="status"></div>
   </div>
 
-  <div style="margin:0 0 16px;display:flex;gap:8px;flex-wrap:wrap">
+  <div class="fold-controls" style="margin:0 0 16px;display:flex;gap:8px;flex-wrap:wrap">
     <button id="collapseAllBtn" class="collapse-all-btn" title="Fold every section">⊟ Collapse all</button>
     <button id="expandAllBtn" class="collapse-all-btn" title="Unfold every section">⊞ Expand all</button>
   </div>
@@ -1253,12 +1259,12 @@ permalink: /charging-analytics/
   <div class="chart-grid-2">
     <div class="chart-card">
       <p class="chart-title">Odometer History — miles over time</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">All recorded readings per vehicle</p>
+      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)" id="odoCaption">Recorded readings for selected vehicles</p>
       <div class="chart-wrap" style="height:230px"><canvas id="chartOdometer"></canvas></div>
     </div>
     <div class="chart-card">
       <p class="chart-title">Miles Driven Per Month (estimated from readings)</p>
-      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)">Interpolated between odometer readings</p>
+      <p class="chart-sub" style="font-size:0.68rem;color:var(--muted)" id="milesCaption">Interpolated between odometer readings</p>
       <div class="chart-wrap" style="height:230px"><canvas id="chartMilesPerMonth"></canvas></div>
     </div>
   </div>
@@ -2068,7 +2074,7 @@ permalink: /charging-analytics/
    RAW DATA FROM JEKYLL LIQUID
    ════════════════════════════════════════════════════════ */
 const sessions = [
-  {% for entry in sorted_sessions %}{ date: "{{ entry.date | date: '%Y-%m-%d' }}", location: "{{ entry.location | replace: '"', "'" }}", vehicle: "{{ entry.vehicle | default: '2025 Mach-E GT' | replace: '"', "'" }}", kwh: {{ entry.energy_kwh | times: 1.0 }}, rawCost: {{ entry.cost | times: 1.0 }}, startDate: "{{ entry.start_date | date: '%Y-%m-%d' }}", startTime: "{{ entry.start_time }}", endTime: "{{ entry.end_time }}", socStart: {{ entry.soc_start | default: 0 }}, socEnd: {{ entry.soc_end | default: 0 }}, socAdded: {{ entry.soc_added | default: 0 }}, milesAdded: {{ entry.miles_added | default: 0 }}, batteryKwh: {{ entry.battery_kwh | default: "null" }}, solar: {{ entry.solar | default: false }}, tempC: {{ entry.temperature_c | default: "null" }}, tempF: {{ entry.temperature_f | default: "null" }}, notes: {{ entry.notes | jsonify | replace: '</', '<\/' }} }{% unless forloop.last %},{% endunless %}
+  {% for entry in sorted_sessions %}{ date: "{{ entry.date | date: '%Y-%m-%d' }}", location: "{{ entry.location | replace: '"', "'" }}", vehicle: "{{ entry.vehicle | default: '2025 Mach-E GT' | replace: '"', "'" }}", kwh: {{ entry.energy_kwh | times: 1.0 }}, rawCost: {{ entry.cost | times: 1.0 }}, startDate: "{{ entry.start_date | date: '%Y-%m-%d' }}", startTime: {{ entry.start_time | jsonify }}, endTime: {{ entry.end_time | jsonify }}, socStart: {{ entry.soc_start | default: 0 }}, socEnd: {{ entry.soc_end | default: 0 }}, socAdded: {{ entry.soc_added | default: 0 }}, milesAdded: {{ entry.miles_added | default: 0 }}, batteryKwh: {{ entry.battery_kwh | default: "null" }}, solar: {{ entry.solar | default: false }}, tempC: {{ entry.temperature_c | default: "null" }}, tempF: {{ entry.temperature_f | default: "null" }}, notes: {{ entry.notes | jsonify | replace: '</', '<\/' }} }{% unless forloop.last %},{% endunless %}
   {% endfor %}
 ];
 
@@ -2311,8 +2317,25 @@ function vehColor(v, i) {
 /* ════════════════════════════════════════════════════════
    ENRICH SESSIONS
    ════════════════════════════════════════════════════════ */
+// Jekyll can read unquoted YAML times as minutes since midnight.
+function normalizeClock(value) {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 1440) {
+    return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+  }
+  return typeof value === 'string' && /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(value)
+    ? value.padStart(5, '0') : '';
+}
+
+// ISO date-only values parse at UTC midnight, independent of local DST transitions.
+function daysBetween(from, to) {
+  return (Date.parse(to) - Date.parse(from)) / 86400000;
+}
+
 sessions.forEach(s => {
   try {
+    s.startTime = normalizeClock(s.startTime);
+    s.endTime = normalizeClock(s.endTime);
+    s.hours = _sessHours(s);
     const loc   = s.location.toLowerCase();
     const hRate = getStepRate(homeRates, s.date, 'rate', 0.196);
     s.cost      = loc.includes('home') ? s.kwh * hRate * HOME_CHARGE_UPLIFT : s.rawCost;
@@ -2353,8 +2376,10 @@ sessions.forEach(s => {
     // Weekday the session STARTED (plug-in). `date` is the END date, so an overnight
     // charge that began the previous evening must be bucketed on the start day.
     // Falls back to the end-date weekday when there's no usable start_date.
-    s.startDow  = s.dow;
-    if (s.startDate && /^\d{4}-\d{2}-\d{2}$/.test(s.startDate)) {
+    s.startDow = s.dow;
+    if (!s.startDate && s.endTime && s.startTime > s.endTime) {
+      s.startDow = (s.dow + 6) % 7;
+    } else if (s.startDate && s.startDate <= s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.startDate)) {
       const sp = s.startDate.split('-');
       s.startDow = new Date(+sp[0], +sp[1]-1, +sp[2], 12).getDay();
     }
@@ -2456,36 +2481,34 @@ Chart.defaults.animation = false; // disable all chart animations — prevents C
 // no visible gain on data charts. 2× is still retina-sharp.
 Chart.defaults.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
-/* Cubic ease-out count-up animation — WeakMap keyed by element so detached
-   DOM nodes can be garbage collected. RAF IDs also tracked in _cuRAFIds Set
-   for bulk cancellation on tab hide. */
-const _cuRAF    = new WeakMap();
-const _cuRAFIds = new Set(); // parallel Set of active RAF IDs for bulk cancel
-function countUp(el, target, fmt, dur) {
-  if (_cuRAF.has(el)) {
-    const old = _cuRAF.get(el);
-    cancelAnimationFrame(old);
-    _cuRAFIds.delete(old);
-    _cuRAF.delete(el);
+// Keep one pending frame per animated value. Finish immediately when hidden or printed.
+const activeCounts = new Map();
+function finishCounts() {
+  for (const [el, animation] of activeCounts) {
+    cancelAnimationFrame(animation.frame);
+    el.textContent = animation.finalText;
   }
-  dur = dur || 900;
-  const t0 = performance.now();
-  (function tick(now) {
-    if (document.hidden) {
-      el.textContent = fmt(target);
-      _cuRAF.delete(el);
+  activeCounts.clear();
+}
+
+function countUp(el, target, fmt, dur = 900) {
+  const old = activeCounts.get(el);
+  if (old) cancelAnimationFrame(old.frame);
+  const animation = { finalText: fmt(target), frame: null };
+  const start = performance.now();
+  function tick(now) {
+    // The first frame's timestamp can precede start during a long chart rebuild.
+    const p = Math.max(0, (now - start) / dur);
+    if (p >= 1 || document.hidden) {
+      el.textContent = animation.finalText;
+      activeCounts.delete(el);
       return;
     }
-    const p = Math.min((now - t0) / dur, 1);
     el.textContent = fmt((1 - Math.pow(1 - p, 3)) * target);
-    if (p < 1) {
-      const id = requestAnimationFrame(tick);
-      _cuRAF.set(el, id);
-      _cuRAFIds.add(id);
-    } else {
-      _cuRAF.delete(el);
-    }
-  })(t0);
+    animation.frame = requestAnimationFrame(tick);
+  }
+  activeCounts.set(el, animation);
+  tick(start);
 }
 
 // Order vehicles newest-model-year first, and RJB's (mine) before LRB's (Leah's).
@@ -2631,11 +2654,7 @@ let rangeFrom = null, rangeTo = null;   // date-range filter ('YYYY-MM-DD' or nu
 const DCFC_KW = 25;
 const DCFC_NETS = ['Tesla SC','ChargePoint','Rivian','Blink','Electrify America','WeCharge','BP Pulse','Shell Recharge','Red E','GM Energy/EVgo'];
 function isDcfcSession(s){
-  if (s.startTime && s.endTime && s.startDate) {
-    const st = new Date(s.startDate+'T'+s.startTime+':00'), en = new Date(s.date+'T'+s.endTime+':00');
-    let hrs = (en-st)/3600000; if (hrs<0) hrs+=24;
-    if (hrs>0 && hrs<24) return (s.kwh/hrs) >= DCFC_KW;
-  }
+  if (s.hours > 0 && s.hours < 24) return s.kwh / s.hours >= DCFC_KW;
   return DCFC_NETS.includes(s.bucket) && s.kwh >= 20;
 }
 function toggleDcfcFilter(on){
@@ -2692,20 +2711,17 @@ function _updateDateFilterStatus(){
                document.getElementById('dateFilterStatusSticky')].filter(Boolean);
   if (!els.length) return;
   const fmt = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }) : '…';
-  let text = '', warn = false;
-  if (rangeFrom || rangeTo){
-    if (_lastSl.length === 0){
-      // rebuild() skips empty data, so the charts keep their last view — warn clearly
-      // that this range has nothing so the stale numbers aren't mistaken for the range.
-      text = `⚠ No sessions between ${fmt(rangeFrom)} and ${fmt(rangeTo)} — nothing to analyze here. Widen the range (charts below still show the last view).`;
-      warn = true;
-    } else {
-      text = `Showing ${_lastSl.length} of ${sessions.length} sessions · ${fmt(rangeFrom)} → ${fmt(rangeTo)}`;
-    }
+  const warn = !_lastSl.length;
+  let text = '';
+  if (warn) {
+    text = 'No charging sessions match these filters. Try a different vehicle, date range, or charging type.';
+  } else if (rangeFrom || rangeTo) {
+    text = `Showing ${_lastSl.length} of ${sessions.length} sessions · ${fmt(rangeFrom)} → ${fmt(rangeTo)}`;
   }
   els.forEach(el => { el.textContent = text; el.classList.toggle('dr-warn', warn); });
 }
 
+let rebuildTimer = null;
 function toggleVehicle(v) {
   if (v !== undefined) {   // undefined → re-apply current filters without changing the vehicle set
   if (v === 'all') {
@@ -2734,12 +2750,19 @@ function toggleVehicle(v) {
   });
 
   _lastSl = activeVehicles.has('all')
-    ? sessions
-    : sessions.filter(s => activeVehicles.has(s.vehicle));
+    ? validSessions
+    : validSessions.filter(s => activeVehicles.has(s.vehicle));
   if (dcfcOnly) _lastSl = _lastSl.filter(isDcfcSession);
   if (rangeFrom) _lastSl = _lastSl.filter(s => s.date >= rangeFrom);
   if (rangeTo)   _lastSl = _lastSl.filter(s => s.date <= rangeTo);
+  clearTimeout(rebuildTimer);
   _updateDateFilterStatus();
+  if (!_lastSl.length) {
+    rebuildTimer = null;
+    rebuild(_lastSl);
+    if (_leafletMap) buildMap(_lastSl);
+    return;
+  }
 
   // ── Scroll preservation across rebuild ──
   // Strategy: find the section-header currently closest to (but below) the sticky
@@ -2782,12 +2805,14 @@ function toggleVehicle(v) {
   if (_container) _container.style.opacity = '0.6';
 
   // Use setTimeout to let the fade-out paint before the synchronous rebuild runs
-  setTimeout(() => {
+  const timer = setTimeout(() => {
     rebuild(_lastSl);
 
     // Defer scroll correction + fade-in to after layout settles (two rAF frames)
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
+        if (rebuildTimer !== timer) return; // a newer filter owns the scroll position
+        rebuildTimer = null;
         if (_anchorEl) {
           const topAfter = _anchorEl.getBoundingClientRect().top;
           const delta    = topAfter - _anchorTopBefore;
@@ -2805,6 +2830,7 @@ function toggleVehicle(v) {
       });
     });
   }, 120); // 120ms matches ~80% of the 150ms fade-out transition
+  rebuildTimer = timer;
 }
 
 /* ════════════════════════════════════════════════════════
@@ -2812,12 +2838,13 @@ function toggleVehicle(v) {
    ════════════════════════════════════════════════════════ */
 function rebuild(sl) {
   closeSessionPopover();   // a filter change invalidates any open session popover
-  // Drop any sessions that failed enrichment (missing month = bad date).
-  // Checked BEFORE teardown so an empty filter result leaves the last view intact
-  // instead of destroying every chart and returning with blank canvases.
-  sl = sl.filter(s => s.month && s.month.length === 7);
+  const container = document.querySelector('.analytics-container');
+  container.classList.toggle('no-sessions', !sl.length);
+  document.getElementById('printFab').disabled = !sl.length;
   if (!sl.length) {
-    console.warn('[EV] rebuild() called with no valid sessions');
+    finishCounts();
+    container.style.opacity = '1';
+    document.getElementById('printPanel').classList.remove('open');
     return;
   }
 
@@ -3141,42 +3168,30 @@ mkChart('chartMonthlySourceSplit', {
    MILEAGE CHARTS — odometer history, miles/month, gas price, real efficiency
    ════════════════════════════════════════════════════════ */
 (function buildMileageCharts(sl) {
-  if (!mileageHistory || !mileageHistory.length) return;
-
-  // Per-vehicle color map
+  // Keep bracketing readings for interpolation, even outside the selected dates.
+  const vehicles = new Set(sl.map(s => s.vehicle));
+  const readings = (mileageHistory || []).filter(r => vehicles.has(r.vehicle))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const vehList = [...new Set(readings.map(r => r.vehicle))].sort(vehicleSort);
   const vehColors = {};
-  const vehList = [...new Set(mileageHistory.map(e => e.vehicle))].sort();
   vehList.forEach((v, i) => { vehColors[v] = vehColor(v, i); });
 
-  // Sort all readings by date asc
-  const sorted = [...mileageHistory].sort((a,b) => a.date.localeCompare(b.date));
-
-  // Chart 1: Odometer history — one line per vehicle
   if (document.getElementById('chartOdometer')) {
-    const datasets = vehList.map(v => {
-      const pts = sorted.filter(e => e.vehicle === v);
-      return {
-        label: shortVeh(v),
-        data: pts.map(e => e.odometer),
-        borderColor: vehColors[v],
-        backgroundColor: vehColors[v] + '22',
-        borderWidth: 2.5, pointRadius: 5, tension: 0.2, fill: false
-      };
-    });
-    // Use union of all dates as labels
-    const allDates = [...new Set(sorted.map(e => e.date))].sort();
-    // For each vehicle, fill null for dates with no reading
-    const filledDatasets = vehList.map((v, vi) => {
+    const visible = readings.filter(r => (!rangeFrom || r.date >= rangeFrom) && (!rangeTo || r.date <= rangeTo));
+    const allDates = [...new Set(visible.map(r => r.date))];
+    document.getElementById('odoCaption').textContent = visible.length
+      ? 'Recorded readings for selected vehicles' : 'No odometer readings in this selection';
+    const filledDatasets = vehList.map(v => {
       const ptMap = {};
-      sorted.filter(e => e.vehicle === v).forEach(e => { ptMap[e.date] = e.odometer; });
+      visible.filter(e => e.vehicle === v).forEach(e => { ptMap[e.date] = e.odometer; });
       return {
         label: shortVeh(v),
-        data: allDates.map(d => ptMap[d] !== undefined ? ptMap[d] : null),
+        data: allDates.map(d => ptMap[d] ?? null),
         borderColor: vehColors[v],
         backgroundColor: vehColors[v] + '22',
         borderWidth: 2.5, pointRadius: 5, tension: 0.2, fill: false, spanGaps: true
       };
-    });
+    }).filter(ds => ds.data.some(value => value !== null));
     mkChart('chartOdometer', {
       type: 'line',
       data: { labels: allDates, datasets: filledDatasets },
@@ -3196,44 +3211,41 @@ mkChart('chartMonthlySourceSplit', {
     });
   }
 
-  // Chart 2: Miles driven per month — interpolate between readings
-  // For each month in data range, estimate miles driven per vehicle
-  // from the delta between bracketing odometer readings
+  // Treat readings as end-of-day values. Split each delta over (previous, current],
+  // clipping to the inclusive filter dates. Never extrapolate beyond actual readings.
   if (document.getElementById('chartMilesPerMonth')) {
-    // Build month range from first to last reading
-    const firstDate = new Date(sorted[0].date + 'T12:00:00');
-    const lastDate  = new Date(sorted[sorted.length-1].date + 'T12:00:00');
-    const months = [];
-    const d = new Date(firstDate.getFullYear(), firstDate.getMonth(), 1);
-    while (d <= lastDate) {
-      months.push(d.toISOString().slice(0,7));
-      d.setMonth(d.getMonth() + 1);
+    const miles = new Map();
+    const previous = new Map();
+    const monthKeys = new Set();
+    for (const r of readings) {
+      const prev = previous.get(r.vehicle);
+      previous.set(r.vehicle, r);
+      if (!prev || prev.date >= r.date || r.odometer < prev.odometer) continue;
+      const perDay = (r.odometer - prev.odometer) / daysBetween(prev.date, r.date);
+      const first = Math.max(Date.parse(prev.date) + 86400000, rangeFrom ? Date.parse(rangeFrom) : -Infinity);
+      const last = Math.min(Date.parse(r.date), rangeTo ? Date.parse(rangeTo) : Infinity);
+      const totals = miles.get(r.vehicle) || new Map();
+      miles.set(r.vehicle, totals);
+      for (let day = first; day <= last;) {
+        const date = new Date(day);
+        const month = date.toISOString().slice(0, 7);
+        const nextMonth = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+        const end = Math.min(nextMonth, last + 86400000);
+        monthKeys.add(month);
+        totals.set(month, (totals.get(month) || 0) + perDay * ((end - day) / 86400000));
+        day = end;
+      }
     }
-
-    function getOdoAt(vehicle, dateStr) {
-      const pts = sorted.filter(e => e.vehicle === vehicle && e.date <= dateStr);
-      if (!pts.length) return null;
-      return pts[pts.length-1].odometer;
-    }
-
-    const datasets = vehList.map(v => {
-      const data = months.map((m, i) => {
-        if (i === 0) return null;
-        const endDate   = m + '-28';
-        const startDate = months[i-1] + '-28';
-        const odoEnd    = getOdoAt(v, endDate);
-        const odoStart  = getOdoAt(v, startDate);
-        if (odoEnd === null || odoStart === null) return null;
-        return Math.max(0, odoEnd - odoStart);
-      });
-      return {
-        label: shortVeh(v),
-        data,
-        backgroundColor: vehColors[v],
-        borderColor: vehColors[v],
-        borderWidth: 1, borderRadius: 4
-      };
-    });
+    const months = [...monthKeys].sort();
+    document.getElementById('milesCaption').textContent = months.length
+      ? 'Interpolated between odometer readings' : 'No mileage estimates available for this selection';
+    const datasets = vehList.filter(v => miles.get(v)?.size).map(v => ({
+      label: shortVeh(v),
+      data: months.map(m => miles.get(v).get(m) ?? null),
+      backgroundColor: vehColors[v],
+      borderColor: vehColors[v],
+      borderWidth: 1, borderRadius: 4
+    }));
 
     mkChart('chartMilesPerMonth', {
       type: 'bar',
@@ -3776,7 +3788,7 @@ mkChart('chartDayOfWeek', {
   const gapByMonth = {}; // month of the later day -> { sum, n }
   let gapSum = 0, gapN = 0;
   for (let i = 1; i < chargeDays.length; i++) {
-    const g = Math.round((new Date(chargeDays[i]+'T12:00:00') - new Date(chargeDays[i-1]+'T12:00:00')) / 86400000);
+    const g = daysBetween(chargeDays[i-1], chargeDays[i]);
     if (g < 1) continue;
     const bi = gapBuckets.findIndex(b => b.test(g));
     if (bi >= 0) gapCounts[bi]++;
@@ -4668,29 +4680,14 @@ mkChart('chartHistogram', {
         s.bucket === 'Tesla SC'
       );
       // If we have timing data, use avg kW
-      if (s.startTime && s.endTime && s.startDate) {
-        const st = new Date(s.startDate + 'T' + s.startTime + ':00');
-        const en = new Date(s.date      + 'T' + s.endTime   + ':00');
-        let hrs  = (en - st) / 3600000;
-        if (hrs < 0) hrs += 24; // overnight wrap
-        if (hrs > 0 && hrs < 24) {
-          const avgKw = s.kwh / hrs;
-          return avgKw >= DCFC_KW_THRESHOLD;
-        }
-      }
+      if (s.hours > 0 && s.hours < 24) return s.kwh / s.hours >= DCFC_KW_THRESHOLD;
       // Fallback: DCFC network + substantial charge = likely en-route
       return isDCFCNetwork && s.kwh >= 20;
     }
 
     // Charge duration in minutes for a DCFC session
     function chargeMinutes(s) {
-      if (s.startTime && s.endTime && s.startDate) {
-        const st = new Date(s.startDate + 'T' + s.startTime + ':00');
-        const en = new Date(s.date      + 'T' + s.endTime   + ':00');
-        let hrs = (en - st) / 3600000;
-        if (hrs < 0) hrs += 24;
-        if (hrs > 0 && hrs < 24) return Math.round(hrs * 60);
-      }
+      if (s.hours > 0 && s.hours < 24) return Math.round(s.hours * 60);
       // Estimate from kWh if no timing: assume 150 kW average for Tesla SC
       if (s.bucket === 'Tesla SC') return Math.round(s.kwh / 150 * 60);
       return null; // unknown
@@ -4729,7 +4726,7 @@ mkChart('chartHistogram', {
     const trips = [];
     let cur = [pubSessions[0]];
     for (let i = 1; i < pubSessions.length; i++) {
-      const diffDays = (new Date(pubSessions[i].date + 'T12:00:00') - new Date(pubSessions[i-1].date + 'T12:00:00')) / 86400000;
+      const diffDays = daysBetween(pubSessions[i-1].date, pubSessions[i].date);
       if (diffDays <= TRIP_WINDOW_DAYS) { cur.push(pubSessions[i]); }
       else { trips.push(cur); cur = [pubSessions[i]]; }
     }
@@ -5321,36 +5318,16 @@ mkChart('chartHistogram', {
   ════════════════════════════════════════ */
   (function buildSessionDetail(sl) {
 
-    // Helper: parse datetime from stored fields
-    // startDate + startTime → Date object
-    // session date + endTime → Date object
-    function parseStart(s) {
-      if (!s.startDate || !s.startTime) return null;
-      return new Date(s.startDate + 'T' + s.startTime + ':00');
-    }
-    function parseEnd(s) {
-      if (!s.endTime) return null;
-      // End is on session date
-      return new Date(s.date + 'T' + s.endTime + ':00');
-    }
-    function durationHours(s) {
-      const st = parseStart(s), en = parseEnd(s);
-      if (!st || !en) return null;
-      let diff = (en - st) / 3600000;
-      // Handle overnight: if end < start, add 24h
-      if (diff < 0) diff += 24;
-      return diff > 0 ? diff : null;
-    }
-
     // Sessions with SOC data
     const socSessions = sl.filter(s => s.socAdded > 0 && s.socStart >= 0 && s.socEnd > 0);
-    // Sessions with timing data
-    const timeSessions = sl.filter(s => parseStart(s) && parseEnd(s));
+    // A plug-in hour can be known even when duration cannot be calculated.
+    const starts = sl.filter(s => s.startTime);
+    const timeSessions = sl.filter(s => s.hours > 0);
 
     // Update subtitle
     const countEl = document.getElementById('detailSessionCount');
     if (countEl) {
-      countEl.textContent = `${socSessions.length} sessions with SOC data · ${timeSessions.length} with timing`;
+      countEl.textContent = `${socSessions.length} sessions with SOC data · ${timeSessions.length} with duration · ${starts.length} with plug-in time`;
     }
 
     // Show/hide UBE reference cards based on vehicles present
@@ -5362,7 +5339,7 @@ mkChart('chartHistogram', {
     if (gtCard) gtCard.style.display = hasGT ? '' : 'none';
     if (srCard) srCard.style.display = hasSR ? '' : 'none';
 
-    if (!socSessions.length && !timeSessions.length) {
+    if (!socSessions.length && !starts.length) {
       document.getElementById('detailSection').style.display = 'none';
       document.getElementById('navSessionDetail').style.display = 'none';
       return;
@@ -5636,12 +5613,11 @@ mkChart('chartHistogram', {
 
     // ── 4 & 5. Duration and Rate charts (need timing data) ──
     if (timeSessions.length) {
-      const durations = timeSessions.map(s => durationHours(s)).filter(Boolean);
+      const durations = timeSessions.map(s => s.hours);
 
-      // durations can be empty even when timeSessions isn't (all zero/invalid) —
-      // Math.max(...[]) would be -Infinity and corrupt the bin range.
-      const durMax = durations.length ? Math.min(Math.ceil(Math.max(...durations)), 24) : 1;
+      const durMax = Math.min(Math.ceil(Math.max(...durations)), 24);
       const durBins = hist(durations, 10, 0, durMax);
+      if (durations.some(h => h > durMax)) durBins[9].label = Math.round(0.9 * durMax) + '+';
       mkChart('chartDuration', {
         type: 'bar',
         data: {
@@ -5666,10 +5642,7 @@ mkChart('chartHistogram', {
       const rateBuckets = [...new Set(timeSessions.map(s => s.bucket))];
       const rateRows = rateBuckets.map(b => {
         const g = timeSessions.filter(s => s.bucket === b);
-        const rates = g.map(s => {
-          const h = durationHours(s);
-          return h && h > 0 ? s.kwh / h : null;
-        }).filter(Boolean);
+        const rates = g.map(s => s.kwh / s.hours).filter(Boolean);
         const avg = rates.length ? +(rates.reduce((a,v)=>a+v,0)/rates.length).toFixed(1) : 0;
         return { bucket: b, avg };
       }).sort((a, b) => b.avg - a.avg);
@@ -5710,12 +5683,11 @@ mkChart('chartHistogram', {
           }
         }
       });
+    }
 
-      // ── 6. Plug-in hour polar/bar chart ──
-      const hours = timeSessions.map(s => {
-        const st = parseStart(s);
-        return st ? st.getHours() : null;
-      }).filter(h => h !== null);
+    // ── 6. Plug-in hour polar/bar chart ──
+    if (starts.length) {
+      const hours = starts.map(s => Number(s.startTime.slice(0, 2)));
       const hourBins = Array(24).fill(0);
       hours.forEach(h => hourBins[h]++);
       const hourLabels = Array.from({length:24}, (_,i) =>
@@ -5747,7 +5719,9 @@ mkChart('chartHistogram', {
           }
         }
       });
+    }
 
+    if (timeSessions.length) {
       // ── 7. Charging speed spectrum — classify each timed session into a power tier ──
       // avg kW = kWh / duration (includes idle, so AC overnights correctly land low and
       // short DC fast-charges land high → a clean Level 2 vs DC-fast split).
@@ -5761,9 +5735,7 @@ mkChart('chartHistogram', {
       const tierEnergy = SPEED_TIERS.map(() => 0);
       const tierCount  = SPEED_TIERS.map(() => 0);
       timeSessions.forEach(s => {
-        const h = durationHours(s);
-        if (!h || h <= 0) return;
-        const kw  = s.kwh / h;
+        const kw = s.kwh / s.hours;
         let idx = SPEED_TIERS.findIndex(t => kw < t.max);
         if (idx === -1) idx = SPEED_TIERS.length - 1;
         tierEnergy[idx] += s.kwh;
@@ -6408,7 +6380,7 @@ function _fmtDay(iso, withYear) {
     withYear ? { weekday:'short', month:'short', day:'numeric', year:'numeric' } : { weekday:'short', month:'short', day:'numeric' });
 }
 function _sessHours(s) {                        // plug-in → unplug hours, or null
-  if (!s.startTime || !s.endTime) return null;
+  if (!s.startTime || !s.endTime || s.startDate > s.date) return null;
   const st = new Date((s.startDate || s.date) + 'T' + s.startTime + ':00');
   const en = new Date(s.date + 'T' + s.endTime + ':00');
   let h = (en - st) / 3600000;
@@ -6423,7 +6395,7 @@ function _fmtDur(h) {
 }
 
 function _sessionPopHtml(s, n, total) {
-  const hrs   = _sessHours(s);
+  const hrs   = s.hours;
   const stats = [];
   const add = (label, value, sub) => stats.push(
     `<div class="sp-stat"><span class="sp-l">${label}</span><span class="sp-v">${value}</span>${sub ? `<span class="sp-s">${sub}</span>` : ''}</div>`);
@@ -6448,7 +6420,8 @@ function _sessionPopHtml(s, n, total) {
   if (s.startTime || s.endTime) {
     const t = s.startTime && s.endTime ? `${_fmtClock(s.startTime)} → ${_fmtClock(s.endTime)}`
             : s.startTime ? `from ${_fmtClock(s.startTime)}` : `until ${_fmtClock(s.endTime)}`;
-    add('Plugged in', t, s.startDate && s.startDate !== s.date ? `${_fmtDay(s.startDate)} → ${_fmtDay(s.date)} (overnight)` : '');
+    add('Plugged in', t, s.startDate > s.date ? 'Check start date' :
+      s.startDate && s.startDate !== s.date ? `${_fmtDay(s.startDate)} → ${_fmtDay(s.date)} (overnight)` : '');
   }
 
   if (s.socEnd > 0) add('Battery', `${s.socStart}% → ${s.socEnd}%`, s.socAdded > 0 ? `+${s.socAdded}% added` : '');
@@ -7055,7 +7028,8 @@ function initStickyBar() {
 let _leafletMap   = null;
 let _markerGroup  = null;
 let _tileLayer    = null; // the OpenFreeMap vector base layer (swapped on theme change)
-let _lastSl       = sessions;
+const validSessions = sessions.filter(s => s.month && s.month.length === 7);
+let _lastSl       = validSessions;
 let _mapBounds    = null; // latlngs of currently-shown markers — used by the Fit-all button
 
 // OpenFreeMap vector basemap (free, no API key, resolution-independent — crisp at any
@@ -7072,27 +7046,18 @@ function _applyTiles() {
 }
 
 buildVehicleFilter();
-rebuild(sessions);
+_updateDateFilterStatus();
+rebuild(_lastSl);
 initStickyBar();
 initPrint();
 initSectionFocus();
 initCollapsible();
 initSectionColors();
 
-/* ── Page Visibility API — reduce resource usage in background tabs ──────
-   When the tab is hidden: suppress rAF-based animations, sticky bar scroll
-   listeners continue (passive, negligible cost) but we skip redraws.
-   Chart.js animations are already disabled (Chart.defaults.animation = false)
-   so no work needed there. The main cost in background is the sticky bar's
-   rAF scroll handler — we let it idle since it's already passive+rAF-gated.
-   ──────────────────────────────────────────────────────────────────────── */
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    // Cancel all in-flight countUp animations to free RAF slots
-    _cuRAFIds.forEach(id => cancelAnimationFrame(id));
-    _cuRAFIds.clear();
-  }
-}, { passive: true });
+  if (document.hidden) finishCounts();
+});
+window.addEventListener('beforeprint', finishCounts);
 
 // Use window.onload so all external scripts (Leaflet) are guaranteed loaded
 // and the DOM is fully painted with real dimensions before we call L.map()
@@ -7377,7 +7342,7 @@ function buildRecords(sl, allMonths, monthly, bucketEntries) {
   var uniqDates = [...new Set(sl.map(function(s){ return s.date; }))].sort();
   var maxStreak = 1, curS = 1, maxStreakEnd = uniqDates[0];
   for (var i = 1; i < uniqDates.length; i++) {
-    var diff = (new Date(uniqDates[i]+'T12:00:00') - new Date(uniqDates[i-1]+'T12:00:00')) / 86400000;
+    var diff = daysBetween(uniqDates[i-1], uniqDates[i]);
     if (diff === 1) { curS++; } else { curS = 1; }
     if (curS > maxStreak) { maxStreak = curS; maxStreakEnd = uniqDates[i]; }
   }
@@ -7724,9 +7689,11 @@ window.addEventListener('resize', () => {
 const PRINT_SECTIONS = [
   { id: 'kpi',          label: 'KPI Summary',            icon: '📊' },
   { id: 'records',      label: 'Personal Records',       icon: '🏆' },
+  { id: 'perspective',  label: 'Perspective',            icon: '🌍' },
   { id: 'heatmap',      label: 'Year at a Glance',       icon: '📅' },
   { id: 'monthly',      label: 'Monthly Breakdown',      icon: '📊' },
   { id: 'sources',      label: 'Charging Sources',       icon: '📍' },
+  { id: 'mileage',      label: 'Mileage & Fuel Rates',   icon: '🚗' },
   { id: 'economics',    label: 'Economics',              icon: '💰' },
   { id: 'trends',       label: 'Trends',                 icon: '📈' },
   { id: 'sessions',     label: 'Session Deep Dive',      icon: '🔍' },
@@ -7760,7 +7727,7 @@ function tagPrintSections() {
     // Section-header marks start of a new section
     if (el.classList.contains('section-header') && el.id) cur = el.id;
     // KPI strip sits before the first section-header
-    if (!cur && el.classList.contains('kpi-strip')) { el.dataset.printSec = 'kpi'; return; }
+    if (!cur && el.classList.contains('kpi-strip')) cur = 'kpi';
     if (cur) el.dataset.printSec = cur;
   });
 }
@@ -7843,6 +7810,11 @@ function initPrint() {
   if (dcfcCb) dcfcCb.onchange = syncDcfcSectionSelection;
 
   document.getElementById('doPrint').onclick = () => {
+    if (!_lastSl.length) return;
+    if (dcfcCb?.checked && !_lastSl.some(isDcfcSession)) {
+      window.alert('No fast-charging sessions match these filters.');
+      return;
+    }
     panel.classList.remove('open');
     // Expand any folded sections so they print in full (restored afterprint)
     _printCollapsed = Array.from(document.querySelectorAll('.section-header.collapsed'));
@@ -7852,16 +7824,30 @@ function initPrint() {
     // rebuild first — remember so we can restore afterward.
     _dcfcReportActive = !!wantDcfc && !dcfcOnly;
     if (_dcfcReportActive) toggleDcfcFilter(true);
-    const delay = (_dcfcReportActive || _printCollapsed.length) ? 520 : 80; // time for rebuild/resize + fade
-    setTimeout(() => { applyPrintState(); window.print(); }, delay);
+    // Wait for the debounced filter rebuild and allow the charts to resize.
+    function printWhenReady() {
+      if (rebuildTimer !== null) {
+        requestAnimationFrame(printWhenReady);
+        return;
+      }
+      if (!_lastSl.length) {
+        restoreReport();
+        return;
+      }
+      finishCounts();
+      applyPrintState();
+      window.print();
+    }
+    requestAnimationFrame(() => requestAnimationFrame(printWhenReady));
   };
-  window.addEventListener('afterprint', () => {
+  window.addEventListener('afterprint', restoreReport);
+  function restoreReport() {
     clearPrintState();
     if (_printCollapsed && _printCollapsed.length) _printCollapsed.forEach(h => setSectionCollapsed(h, true, true));
     _printCollapsed = null;
     if (_dcfcReportActive) { toggleDcfcFilter(false); _dcfcReportActive = false; }
     _updateCollapseBtns();
-  });
+  }
 }
 
 // Right-aligned wrapper for a header's action pills (↑ top · ⤢ tab · fold). One flex

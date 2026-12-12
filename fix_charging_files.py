@@ -131,6 +131,9 @@ def fix_file(filepath):
         existing = data.get(field, "").strip().strip('"').strip("'").strip()
         if field not in data or existing in ("", "null", "none", "~"):
             data[field] = DETAIL_DEFAULTS[field]
+        elif field in ("start_time", "end_time") and re.fullmatch(r"(?:[01]?\d|2[0-3]):[0-5]\d", data[field]):
+            # Jekyll's YAML loader treats bare HH:MM as a base-60 number.
+            data[field] = f'"{existing.zfill(5)}"'
         elif field in ("soc_start", "soc_end", "soc_added") and existing == "0":
             data[field] = "0"   # keep as zero placeholder — not yet recorded
         # else: keep existing non-zero value untouched
