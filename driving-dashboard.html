@@ -119,6 +119,7 @@
 
 <div id="print-area"></div>
 
+<script src="sync-auth.js"></script>
 <script src="driving-sync.js"></script>
 <script>
     const $ = id => document.getElementById(id);
@@ -402,13 +403,33 @@
 
     document.getElementById('export-btn').onclick = exportLogPDF;
 
+    async function runSync(){
+        if (!SyncAuth.hasKey()) {
+            entries = loadLocalEntries(); render();
+            SyncAuth.renderStatus($('sync-status'), {
+                state: 'locked',
+                message: '🔒 Local only — showing this device’s saved drives',
+                onUnlock: runSync,
+            });
+            return;
+        }
+        $('sync-status').textContent = 'Syncing…';
+        const { entries: merged, status } = await syncEntries();
+        entries = merged; render();
+        const msg = status === 'synced' ? '☁︎ Live-synced'
+                  : status === 'unauthorized' ? '🔒 Wrong passcode — showing local data'
+                  : '⚠︎ Offline — showing last synced data';
+        SyncAuth.renderStatus($('sync-status'), {
+            state: status,
+            message: msg,
+            onRefresh: runSync,
+            onUnlock: runSync,
+            onLock: runSync,
+        });
+    }
     (async function init(){
         entries = loadLocalEntries(); render();
-        $('sync-status').textContent = 'Syncing…';
-        const { entries: merged, online } = await syncEntries();
-        entries = merged; render();
-        $('sync-status').innerHTML = online ? '☁︎ Live-synced · <a href="#" id="refresh">refresh</a>' : '⚠︎ Offline — showing last synced data';
-        const rf = $('refresh'); if(rf) rf.onclick = async (e)=>{ e.preventDefault(); const r=await syncEntries(); entries=r.entries; render(); $('sync-status').innerHTML='☁︎ Live-synced · <a href="#" id="refresh">refresh</a>'; };
+        await runSync();
     })();
 </script>
 <script>

@@ -33,13 +33,13 @@
 
         label { display: block; font-weight: 600; font-size: 0.9rem; margin: 14px 0 5px; }
         .req { color: #c62828; }
-        input[type=date], input[type=time], input[type=number], select, textarea {
-            width: 100%; padding: 11px 12px; border: 1px solid #cdd5e0; border-radius: 9px;
+        input[type=text], input[type=date], input[type=time], input[type=number], select, textarea {
+            width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid #cdd5e0; border-radius: 9px;
             font-size: 1rem; font-family: inherit; background: #fff; color: #1f2733;
         }
         textarea { min-height: 64px; resize: vertical; }
         .row { display: flex; gap: 10px; }
-        .row > div { flex: 1; }
+        .row > div { flex: 1; min-width: 0; }
         .hint { font-size: 0.76rem; color: #889; margin-top: 4px; }
         .dur { font-weight: 700; color: #0056b3; }
 
@@ -188,6 +188,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="sync-auth.js"></script>
 <script src="driving-sync.js"></script>
 <script>
     let entries = [];
@@ -443,13 +444,34 @@
         }
     });
 
-    // initial load: local first, then cloud sync
+    // initial load: local first, then authenticated cloud sync if unlocked
+    async function runSync(){
+        if (!SyncAuth.hasKey()) {
+            entries = loadLocalEntries(); refreshProgress(); renderRecent();
+            SyncAuth.renderStatus($('sync-status'), {
+                state: 'locked',
+                message: '🔒 Local only — saved on this device',
+                onUnlock: runSync,
+            });
+            return;
+        }
+        $('sync-status').textContent = 'Syncing…';
+        const { entries: merged, status } = await syncEntries();
+        entries = merged; refreshProgress(); renderRecent();
+        const msg = status === 'synced' ? '☁︎ Synced to the cloud'
+                  : status === 'unauthorized' ? '🔒 Wrong passcode — saved on this device'
+                  : '⚠︎ Offline — saved on this device, will sync later';
+        SyncAuth.renderStatus($('sync-status'), {
+            state: status,
+            message: msg,
+            onRefresh: runSync,
+            onUnlock: runSync,
+            onLock: runSync,
+        });
+    }
     (async function init(){
         entries = loadLocalEntries(); refreshProgress(); renderRecent();
-        $('sync-status').textContent = 'Syncing…';
-        const { entries: merged, online } = await syncEntries();
-        entries = merged; refreshProgress(); renderRecent();
-        $('sync-status').textContent = online ? '☁︎ Synced to the cloud' : '⚠︎ Offline — saved on this device, will sync later';
+        await runSync();
         const editId = new URLSearchParams(location.search).get('edit');
         if (editId && entries.some(e=>e.id===editId)) enterEditMode(editId);
     })();

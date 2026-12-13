@@ -373,6 +373,7 @@
 <div class="toast" id="toast"></div>
 <div id="print-area"></div>
 
+<script src="sync-auth.js"></script>
 <script src="filament-sync.js?v=20261114d"></script>
 <script src="filament-catalog.js?v=20261114d"></script>
 <script>
@@ -444,14 +445,27 @@
     });
     $('k-hand').textContent = hand; $('k-open').textContent = open; $('k-incoming').textContent = incoming; $('k-out').textContent = out;
     const pend = Store.pendingCount();
+    const st = !SyncAuth.hasKey() ? 'locked' : (Store.authState || (Store.online ? 'synced' : 'offline'));
     let msg;
-    if (Store.online === false && !Store.busy) msg = '⚠︎ Offline' + (pend ? ' — ' + pend + ' change' + (pend > 1 ? 's' : '') + ' saved on this device' : '');
+    if (st === 'locked') msg = '🔒 Local only' + (pend ? ' — ' + pend + ' change' + (pend > 1 ? 's' : '') + ' saved locally' : '');
+    else if (st === 'unauthorized') msg = '🔒 Wrong passcode' + (pend ? ' — ' + pend + ' change' + (pend > 1 ? 's' : '') + ' kept locally' : '');
+    else if (Store.online === false && !Store.busy) msg = '⚠︎ Offline' + (pend ? ' — ' + pend + ' change' + (pend > 1 ? 's' : '') + ' saved on this device' : '');
     else if (pend) msg = 'Saving ' + pend + ' change' + (pend > 1 ? 's' : '') + '…';
     else if (Store.busy) msg = 'Syncing…';
     else if (Store.online) msg = '✓ Synced';
     else msg = '';
-    $('sync-status').innerHTML = esc(msg) + (Store.busy ? '' : ' <button id="sync-now">↻</button>');
-    const b = $('sync-now'); if (b) b.onclick = () => Store.sync();
+    if (Store.busy) {
+      $('sync-status').textContent = msg;
+    } else {
+      SyncAuth.renderStatus($('sync-status'), {
+        state: st,
+        message: msg,
+        refreshLabel: '↻',
+        onRefresh: () => Store.sync(),
+        onUnlock: () => Store.sync(),
+        onLock: () => { Store.authState = 'locked'; Store.online = false; renderHeader(); },
+      });
+    }
   }
 
   function renderSpoolCard() {
