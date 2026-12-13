@@ -64,18 +64,19 @@ permalink: /charging-analytics/
   /* ── KPI strip ── */
   .kpi-strip {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px; margin-bottom: 10px;
   }
   .kpi-footnote {
     font-size: 0.7rem; color: var(--muted); margin: 0 4px 24px; line-height: 1.55;
   }
-  @media (max-width: 520px)  { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px)  { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .kpi-card {
     background: var(--dash-card); border: 1px solid var(--dash-border);
     border-top: 3px solid var(--link);
     border-radius: 12px; padding: 18px 16px; text-align: center;
     display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    min-width: 0;
     box-shadow: 0 2px 8px rgba(0,0,0,0.04);
     transition: box-shadow 0.18s, border-color 0.18s, transform 0.18s;
   }
@@ -93,6 +94,10 @@ permalink: /charging-analytics/
     font-size: 1.5rem; font-weight: 900; display: block;
     line-height: 1.1; white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 960px) {
+    .kpi-card  { padding: 16px 10px; }
+    .kpi-value { font-size: clamp(1.1rem, 2.2vw, 1.5rem); }
   }
 
   /* ── Section headers ── */
@@ -422,7 +427,7 @@ permalink: /charging-analytics/
     .section-nav a { padding: 5px 10px; font-size: 0.72rem; }
     .chart-card { padding: 12px 14px; }
     /* Fix: was repeat(4,1fr) — same as desktop, a no-op. Collapse to 2 cols on tablet/large-phone */
-    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     /* Allow title + subtitle + back-to-top pill to wrap on narrow screens */
     .section-header { flex-wrap: wrap; }
     /* CO2 hero: reduce side padding so content isn't cramped */
@@ -695,7 +700,7 @@ permalink: /charging-analytics/
     /* Perspective hero cards: 2-col on small screens */
     .perspective-grid { grid-template-columns: repeat(2, 1fr) !important; }
     /* KPI strips: 2-col on small screens */
-    .kpi-strip { grid-template-columns: repeat(2, 1fr) !important; }
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
     /* Chart grid: single col */
     .chart-grid-2 { grid-template-columns: minmax(0,1fr) !important; }
   }
@@ -1937,7 +1942,7 @@ permalink: /charging-analytics/
     </div>
 
     <!-- KPI row -->
-    <div class="kpi-strip" style="grid-template-columns:repeat(4,1fr);margin-bottom:18px" id="effKpiStrip">
+    <div class="kpi-strip" style="margin-bottom:18px" id="effKpiStrip">
       <div class="kpi-card"><span class="kpi-label">Avg mi/kWh</span><span class="kpi-value" id="effAvgMiKwh">—</span></div>
       <div class="kpi-card"><span class="kpi-label">Avg Wh/mi</span><span class="kpi-value" id="effAvgWhMi">—</span></div>
       <div class="kpi-card"><span class="kpi-label">Best Session</span><span class="kpi-value" id="effBest">—</span></div>

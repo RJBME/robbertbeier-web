@@ -13,8 +13,8 @@ Verifies:
        - Desktop Dark (1440x900) across all 11 themed routes
        - Mobile Dark (390x844) across all 11 themed routes
   3. Interactive flows using real CDP keyboard events, empty-filter & focused-section
-     views, explicit raster-fallback map verification (headless --disable-gpu),
-     and mocked form submissions with strict production data isolation.
+     views, active map-path verification plus deterministic WebGL-disabled raster-fallback
+     verification, and mocked form submissions with strict production data isolation.
 
 Usage:
   python3 scripts/qa_check.py [--static-only] [--screenshots DIR] [--report FILE]
@@ -176,7 +176,7 @@ def run_browser_checks(screenshot_dir=None):
         closed_esc = cdp.eval("!document.getElementById('mobile-menu').classList.contains('open')")
         rec("Mobile drawer open & real Escape-key close", opened and closed_esc, {"opened": opened, "closedEsc": closed_esc})
 
-        # 3. Charging Analytics: controls, real CDP keyboard Enter/Space, charts & explicit raster fallback map check
+        # 3. Charging Analytics: controls, real CDP keyboard Enter/Space, active map & deterministic raster fallback
         navigate(base_url + "/charging-analytics/", 1440, 900, False, wait=1.4, theme="light")
         if screenshot_dir:
             sp = os.path.join(screenshot_dir, "charging_analytics_light_desktop.png")
@@ -210,18 +210,61 @@ def run_browser_checks(screenshot_dir=None):
             const mapMarkers = document.querySelectorAll('#chargingMap .ev-map-icon').length;
             const usingVector = !!document.querySelector('#chargingMap .leaflet-gl-layer');
             const usingRaster = !!document.querySelector('#chargingMap .leaflet-tile-pane img');
-            return { expectedNavDots, navDots, gaAdjDisc, gaScenCount, sliderLbl, provRows, locRows, mapVisible, mapMarkers, usingVector, usingRaster };
+            let browserWebGL = false;
+            try {
+                const tc = document.createElement('canvas');
+                const gl = window.WebGLRenderingContext && (tc.getContext('webgl2') || tc.getContext('webgl') || tc.getContext('experimental-webgl'));
+                browserWebGL = !!gl;
+                if (gl) { const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); }
+            } catch (e) { browserWebGL = false; }
+            return { expectedNavDots, navDots, gaAdjDisc, gaScenCount, sliderLbl, provRows, locRows, mapVisible, mapMarkers, browserWebGL, usingVector, usingRaster };
         })()""", await_promise=True)
         _, ca_ex, _ = collect_errors()
-        rec("Charging Analytics controls, real keyboard & raster-fallback map", (
+
+        # Deterministically verify the CARTO raster fallback path even on platforms
+        # where headless Chrome exposes software WebGL (e.g. Linux CI SwiftShader).
+        fb_script_id = None
+        fb, fb_ex = {}, []
+        try:
+            res = cdp.call("Page.addScriptToEvaluateOnNewDocument", {
+                "source": """(() => {
+                    const orig = HTMLCanvasElement.prototype.getContext;
+                    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+                        if (typeof type === 'string' && type.toLowerCase().includes('webgl')) return null;
+                        return orig.call(this, type, ...args);
+                    };
+                })();"""
+            })
+            fb_script_id = res.get("identifier")
+            navigate(base_url + "/charging-analytics/", 1440, 900, False, wait=1.4, theme="light")
+            fb = cdp.eval("""(() => ({
+                fallbackMapVisible: getComputedStyle(document.getElementById('chargingMap')).display !== 'none',
+                fallbackMarkers: document.querySelectorAll('#chargingMap .ev-map-icon').length,
+                fallbackVector: !!document.querySelector('#chargingMap .leaflet-gl-layer'),
+                fallbackRaster: !!document.querySelector('#chargingMap .leaflet-tile-pane img'),
+            }))()""")
+            _, fb_ex, _ = collect_errors()
+        finally:
+            if fb_script_id:
+                cdp.call("Page.removeScriptToEvaluateOnNewDocument", {"identifier": fb_script_id})
+
+        active_map_ok = (ca["usingVector"] and not ca["usingRaster"]) if ca["browserWebGL"] else (ca["usingRaster"] and not ca["usingVector"])
+        fallback_map_ok = bool(
+            fb.get("fallbackMapVisible")
+            and fb.get("fallbackMarkers") == exp["geocoded_active_locations"]
+            and fb.get("fallbackRaster")
+            and not fb.get("fallbackVector")
+            and not fb_ex
+        )
+        rec("Charging Analytics controls, real keyboard, map & deterministic raster fallback", (
             ca["navDots"] == ca["expectedNavDots"] and ca["expectedNavDots"] > 0
             and ca["gaScenCount"] == 8 and ca["gaAdjDisc"] not in (None, "", "—")
             and kb_collapsed and kb_expanded and ca["sliderLbl"] == "$5.00"
             and ca["locRows"] > ca["provRows"] > 0
             and ca["mapVisible"] and ca["mapMarkers"] == exp["geocoded_active_locations"]
-            and ca["usingRaster"] and not ca["usingVector"]
+            and active_map_ok and fallback_map_ok
             and not ca_ex
-        ), {**ca, "expectedMarkers": exp["geocoded_active_locations"], "kbCollapsed": kb_collapsed, "kbExpanded": kb_expanded, "exceptions": ca_ex})
+        ), {**ca, **fb, "expectedMarkers": exp["geocoded_active_locations"], "kbCollapsed": kb_collapsed, "kbExpanded": kb_expanded, "exceptions": ca_ex + fb_ex})
 
         # 4. Charging Analytics empty-filter state & recovery
         emp = cdp.eval("""(async () => {
