@@ -9,7 +9,7 @@
      - Everything else: Network-first.
    ═══════════════════════════════════════════════════════════════ */
 
-const CACHE_VERSION  = 'ev-dash-v2';
+const CACHE_VERSION  = 'ev-dash-v3';
 const SHELL_CACHE    = `${CACHE_VERSION}-shell`;
 const DATA_CACHE     = `${CACHE_VERSION}-data`;
 const CDN_CACHE      = `${CACHE_VERSION}-cdn`;
@@ -25,6 +25,7 @@ const SHELL_URLS = [
   '/questions.js',
   '/driving-log.html',
   '/driving-dashboard.html',
+  '/sync-auth.js',
   '/driving-sync.js',
   '/filament.html',
   '/filament-sync.js',

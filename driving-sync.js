@@ -1,9 +1,9 @@
-// Driving Log — shared config + cloud sync (loaded by driving-log.html and driving-dashboard.html)
-// Backend: the same Google Apps Script web app used by the quiz, with row-per-entry log actions.
+// Driving Log — shared config + POST-only authenticated cloud sync
+// Loaded by driving-log.html and driving-dashboard.html (after sync-auth.js).
+// Backend contract: AppsScript_Secure_V2.gs (POST with Content-Type: text/plain + JSON body).
 
 // ---- Edit these ----
 const SYNC_URL = 'https://script.google.com/macros/s/AKfycbx81DU5oNSU6yOO4Svm2EZIfXOJCv4HQwwjtXB5tmEqg4-IjSv71RJ7T9QjENk-II5I/exec';
-const SYNC_SECRET = 'Daphnis_Tulip_Bronco';
 const SYNC_USER = 'rowan-driving';
 const VEHICLES = ['2026 Mach-E SR', "LRB's 2026 Mach-E SR"];   // current cars (match the charging log)
 const SUPERVISORS = ['Mom', 'Dad'];              // edit to your supervisors
@@ -24,14 +24,6 @@ const MANEUVER_OPTS = ['Turns', 'Lane changes', 'Parallel parking', 'Perpendicul
                        'Backing up', 'Freeway merging', 'Roundabouts', 'Hills', 'Intersections & stops'];
 
 // ---- Entry schema (backward/forward compatible) ----
-// RULES for future changes so OLD logged drives keep working:
-//   1. Only ADD new fields (with a default in ENTRY_DEFAULTS). Never rename or
-//      repurpose an existing key — old drives store data under the old key.
-//   2. If a field's MEANING must change, bump SCHEMA_VERSION and add a case in
-//      migrateEntry() to upgrade older entries deterministically.
-//   3. Every entry is run through normalizeEntry() on load/add/sync, so all
-//      code can assume every field exists. Unknown (newer) fields are preserved,
-//      so a device running older code won't wipe data written by newer code.
 const SCHEMA_VERSION = 1;
 const ENTRY_DEFAULTS = {
   v: SCHEMA_VERSION, id: '', date: '', start: '', end: '', minutes: 0, nightMinutes: 0,
@@ -40,8 +32,6 @@ const ENTRY_DEFAULTS = {
 };
 function migrateEntry(e) {
   e = e || {};
-  // Upgrade older entries here as SCHEMA_VERSION grows, e.g.:
-  //   if ((e.v || 1) < 2) { e.someNewField = deriveFrom(e); e.v = 2; }
   return e;
 }
 function normalizeEntry(e) {
@@ -51,15 +41,17 @@ function normalizeEntry(e) {
     const d = ENTRY_DEFAULTS[k];
     out[k] = (e[k] !== undefined && e[k] !== null) ? e[k] : (Array.isArray(d) ? d.slice() : d);
   }
-  for (const k in e) if (!(k in out)) out[k] = e[k]; // preserve unknown/newer fields
+  for (const k in e) if (!(k in out)) out[k] = e[k];
   out.v = SCHEMA_VERSION;
   return out;
 }
 
-// ---- Storage ----
-const LKEY = 'drivingLogEntries', MKEY = 'drivingLogMeta';
+// ---- Storage (entries + metadata + pending offline/locked deletes) ----
+const LKEY = 'drivingLogEntries', MKEY = 'drivingLogMeta', DKEY = 'drivingLogPendingDeletes';
 function loadLocalEntries() { try { return (JSON.parse(localStorage.getItem(LKEY)) || []).map(normalizeEntry); } catch (e) { return []; } }
 function saveLocalEntries(a) { try { localStorage.setItem(LKEY, JSON.stringify(a)); } catch (e) {} }
+function loadPendingDeletes() { try { return JSON.parse(localStorage.getItem(DKEY)) || []; } catch (e) { return []; } }
+function savePendingDeletes(a) { try { localStorage.setItem(DKEY, JSON.stringify(a)); } catch (e) {} }
 function getMeta() { try { return JSON.parse(localStorage.getItem(MKEY)) || {}; } catch (e) { return {}; } }
 function setMeta(m) { try { localStorage.setItem(MKEY, JSON.stringify(m)); } catch (e) {} }
 
@@ -73,80 +65,127 @@ function totals(entries) {
 }
 function sortEntries(a) { return a.slice().sort((x, y) => (x.date + (x.start || '')).localeCompare(y.date + (y.start || ''))); }
 
-// ---- Cloud (Apps Script) ----
+// ---- Cloud (Apps Script V2 — POST-only authenticated JSON) ----
 async function cloudList() {
-  const r = await fetch(SYNC_URL + '?secret=' + encodeURIComponent(SYNC_SECRET) + '&user=' + encodeURIComponent(SYNC_USER) + '&action=logList&_=' + Date.now());
-  const j = await r.json();
-  // require a real entries array — guards against a backend that hasn't been updated with the log actions yet
-  if (j && j.ok && Array.isArray(j.entries)) return j.entries;
-  throw new Error('log endpoint not available');
+  const j = await SyncAuth.post(SYNC_URL, SYNC_USER, 'logList');
+  if (j && j.ok && Array.isArray(j.entries)) return { ok: true, entries: j.entries };
+  return { ok: false, error: (j && j.error) || 'network', authError: !!(j && j.authError) };
 }
 async function cloudAdd(entry) {
-  const r = await fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ secret: SYNC_SECRET, user: SYNC_USER, action: 'logAdd', entry: entry }) });
-  const j = await r.json(); return !!(j && j.ok);
+  const clean = Object.assign({}, entry, { synced: true });
+  const j = await SyncAuth.post(SYNC_URL, SYNC_USER, 'logAdd', { entry: clean });
+  return !!(j && j.ok);
 }
 async function cloudDelete(id) {
-  const r = await fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ secret: SYNC_SECRET, user: SYNC_USER, action: 'logDelete', id: id }) });
-  const j = await r.json(); return !!(j && j.ok);
+  const j = await SyncAuth.post(SYNC_URL, SYNC_USER, 'logDelete', { id: id });
+  return !!(j && j.ok);
 }
 
-// Pull cloud, push any local-only (pending) entries, merge, cache. Returns { entries, online }.
+// Reconcile cloud + pending local additions, edits, and deletes safely on reconnect.
+// Returns { entries, online, status: 'synced' | 'locked' | 'unauthorized' | 'offline' }.
 async function syncEntries() {
   let local = loadLocalEntries();
-  let cloud = null, online = false;
-  try { cloud = await cloudList(); online = true; } catch (e) {}
-  if (online) {
-    const cloudIds = new Set(cloud.map(e => e.id));
-    for (const e of local) {
-      if (!e.synced && !cloudIds.has(e.id)) {
-        try { if (await cloudAdd(e)) { e.synced = true; cloudIds.add(e.id); } } catch (err) {}
+  if (!SyncAuth.hasKey()) {
+    return { entries: sortEntries(local), online: false, status: 'locked' };
+  }
+
+  // 1. Pull current cloud state (also validates passcode before mutating anything)
+  const res = await cloudList();
+  if (!res.ok) {
+    const status = res.error === 'unauthorized' ? 'unauthorized' : (res.error === 'locked' ? 'locked' : 'offline');
+    return { entries: sortEntries(local), online: false, status };
+  }
+
+  // 2. Flush pending deletes queued while locked/offline (track all IDs intended for deletion
+  //    so stale entries returned in step 1 are never resurrected after a successful delete)
+  let pendingDels = loadPendingDeletes();
+  const excludedDelIds = new Set(pendingDels);
+  if (pendingDels.length) {
+    const remainingDels = [];
+    for (const id of pendingDels) {
+      if (!(await cloudDelete(id))) remainingDels.push(id);
+    }
+    pendingDels = remainingDels;
+    savePendingDeletes(pendingDels);
+  }
+
+  // 3. Reconcile cloud vs. local unsynced entries by timestamp (never overwrite a newer edit)
+  const cloudById = new Map();
+  res.entries.forEach(e => {
+    const norm = normalizeEntry(e);
+    if (!excludedDelIds.has(norm.id)) cloudById.set(norm.id, Object.assign(norm, { synced: true }));
+  });
+
+  for (const e of local) {
+    if (excludedDelIds.has(e.id)) continue;
+    if (!e.synced) {
+      const c = cloudById.get(e.id);
+      if (!c || (+e.t || 0) >= (+c.t || 0)) {
+        if (await cloudAdd(e)) {
+          e.synced = true;
+          cloudById.set(e.id, Object.assign(normalizeEntry(e), { synced: true }));
+        }
       }
     }
-    const merged = cloud.map(e => Object.assign(normalizeEntry(e), { synced: true }));
-    for (const e of local) if (!cloudIds.has(e.id)) merged.push(e);
-    local = merged.map(normalizeEntry);
-    saveLocalEntries(local);
   }
-  return { entries: sortEntries(local.map(normalizeEntry)), online };
+
+  // 4. Merge: all synced cloud entries + any still-pending local entries that failed to push
+  const merged = new Map(cloudById);
+  for (const e of local) {
+    if (!e.synced && !excludedDelIds.has(e.id)) merged.set(e.id, e);
+  }
+  local = sortEntries([...merged.values()].map(normalizeEntry));
+  saveLocalEntries(local);
+  return { entries: local, online: true, status: 'synced' };
 }
 
 async function addEntry(entry) {
   entry = normalizeEntry(entry);
   entry.id = entry.id || (Date.now() + '-' + Math.random().toString(36).slice(2, 7));
+  entry.t = entry.t || Date.now();
   entry.synced = false;
   const local = loadLocalEntries(); local.push(entry); saveLocalEntries(local);
-  try {
-    if (await cloudAdd(entry)) {
-      const a = loadLocalEntries(); const i = a.findIndex(x => x.id === entry.id);
-      if (i >= 0) { a[i].synced = true; saveLocalEntries(a); }
-    }
-  } catch (e) {}
+  if (SyncAuth.hasKey()) {
+    try {
+      if (await cloudAdd(entry)) {
+        const a = loadLocalEntries(); const i = a.findIndex(x => x.id === entry.id);
+        if (i >= 0) { a[i].synced = true; saveLocalEntries(a); }
+        entry.synced = true;
+      }
+    } catch (e) {}
+  }
   return entry;
 }
 
-// Edit an existing entry in place. Keeps the same id. The backend has no
-// dedicated update action, so cloud-side we delete the old row and re-add the
-// updated one under the same id (no Apps Script redeploy needed).
+// Edit an existing entry in place (keeps the same id; V2 logAdd upserts without duplication).
 async function updateEntry(entry) {
   entry = normalizeEntry(entry);
+  entry.t = Date.now();
   entry.synced = false;
   const local = loadLocalEntries();
   const i = local.findIndex(x => x.id === entry.id);
   if (i >= 0) local[i] = entry; else local.push(entry);
   saveLocalEntries(local);
-  try {
-    await cloudDelete(entry.id);
-    if (await cloudAdd(entry)) {
-      const a = loadLocalEntries(); const j = a.findIndex(x => x.id === entry.id);
-      if (j >= 0) { a[j].synced = true; saveLocalEntries(a); }
-    }
-  } catch (e) {}
+  if (SyncAuth.hasKey()) {
+    try {
+      if (await cloudAdd(entry)) {
+        const a = loadLocalEntries(); const j = a.findIndex(x => x.id === entry.id);
+        if (j >= 0) { a[j].synced = true; saveLocalEntries(a); }
+        entry.synced = true;
+      }
+    } catch (e) {}
+  }
   return entry;
 }
 
 async function removeEntry(id) {
   saveLocalEntries(loadLocalEntries().filter(e => e.id !== id));
-  try { await cloudDelete(id); } catch (e) {}
+  let deletedInCloud = false;
+  if (SyncAuth.hasKey()) {
+    try { deletedInCloud = await cloudDelete(id); } catch (e) {}
+  }
+  if (!deletedInCloud) {
+    const dels = loadPendingDeletes();
+    if (!dels.includes(id)) { dels.push(id); savePendingDeletes(dels); }
+  }
 }

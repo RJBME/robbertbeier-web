@@ -13,3 +13,29 @@ collections:
 include:
   - manifest.json
   - sw.js
+
+exclude:
+  # Jekyll 3.9 default exclusions (preserved because custom exclude: replaces defaults)
+  - ".sass-cache/"
+  - ".jekyll-cache/"
+  - "gemfiles/"
+  - "Gemfile"
+  - "Gemfile.lock"
+  - "node_modules/"
+  - "vendor/bundle/"
+  - "vendor/cache/"
+  - "vendor/gems/"
+  - "vendor/ruby/"
+  # Repo-specific helper scripts, docs, QA tooling, and stray files
+  - "2025-12-19-first-post copy.md"
+  - "_posts/fix_charging_files.py"
+  - "tmp.txt"
+  - "fix_charging_files.py"
+  - "generate_files.py"
+  - "backfill_temperature.py"
+  - "README.md"
+  - "scripts/"
+  - ".venv-qa/"
+  - "qa-artifacts/"
+  - "Cloud_Sync_Test_URL.txt"
+  - ".env"

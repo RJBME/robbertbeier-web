@@ -230,6 +230,7 @@
         <div class="splash-tools" style="margin-top:4px;">
             <button class="link-btn muted" id="reset-progress-btn">Reset saved progress</button>
         </div>
+        <div class="splash-tools" id="sync-status" style="margin-top:6px;font-size:0.84rem;color:#667;"></div>
     </div>
 
     <!-- Progress Bar -->
@@ -281,6 +282,7 @@
 </div>
 
 <!-- Question bank (separate file — edit questions here, not in the app logic) -->
+<script src="sync-auth.js"></script>
 <script src="questions.js"></script>
 <script>
     // Pass threshold (per son's Driver's Ed class = 70%)
@@ -292,16 +294,111 @@
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
         catch (e) { return {}; }
     }
-    function saveProgress() {
+    function normalizeProgress(raw) {
+        const p = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+        return {
+            best: (p.best && typeof p.best === 'object' && !Array.isArray(p.best)) ? Object.assign({}, p.best) : {},
+            stats: (p.stats && typeof p.stats === 'object' && !Array.isArray(p.stats)) ? Object.assign({}, p.stats) : {},
+            sessions: Array.isArray(p.sessions) ? p.sessions.slice() : [],
+            daily: (p.daily && typeof p.daily === 'object' && !Array.isArray(p.daily)) ? Object.assign({}, p.daily) : {},
+            updatedAt: +p.updatedAt || 0,
+        };
+    }
+    function hasProgressData(p) {
+        if (!p) return false;
+        return (Array.isArray(p.sessions) && p.sessions.length > 0)
+            || Object.keys(p.stats || {}).length > 0
+            || Object.keys(p.best || {}).length > 0
+            || Object.keys(p.daily || {}).length > 0;
+    }
+    function progressTimestamp(p, serverUpdatedIso) {
+        let ts = (+(p && p.updatedAt) || 0);
+        if (p && Array.isArray(p.sessions)) {
+            p.sessions.forEach(s => { if ((+s.t || 0) > ts) ts = +s.t; });
+        }
+        if (p && p.stats) {
+            Object.values(p.stats).forEach(st => { if ((+st.last || 0) > ts) ts = +st.last; });
+        }
+        if (serverUpdatedIso) {
+            const parsed = Date.parse(serverUpdatedIso);
+            if (!isNaN(parsed) && parsed > ts) ts = parsed;
+        }
+        return ts;
+    }
+    function sessionKey(s) {
+        return `${s.t || 0}|${s.mode || ''}|${s.score || 0}|${s.total || 0}`;
+    }
+    function hasUniqueProgress(candidate, baseline) {
+        if (!hasProgressData(candidate)) return false;
+        if (!hasProgressData(baseline)) return true;
+        const baseSess = new Set((baseline.sessions || []).map(sessionKey));
+        if ((candidate.sessions || []).some(s => !baseSess.has(sessionKey(s)))) return true;
+        for (const mode of Object.keys(candidate.best || {})) {
+            if ((candidate.best[mode] || 0) > ((baseline.best || {})[mode] || 0)) return true;
+        }
+        for (const id of Object.keys(candidate.stats || {})) {
+            const a = candidate.stats[id] || {}, b = (baseline.stats || {})[id] || {};
+            if ((a.seen || 0) > (b.seen || 0) || (a.correct || 0) > (b.correct || 0)
+                || (a.wrong || 0) > (b.wrong || 0) || (a.last || 0) > (b.last || 0)) return true;
+        }
+        for (const day of Object.keys(candidate.daily || {})) {
+            const ad = candidate.daily[day] || {}, bd = (baseline.daily || {})[day] || {};
+            for (const qid of Object.keys(ad)) {
+                if ((ad[qid] || 0) > (bd[qid] || 0)) return true;
+            }
+        }
+        return false;
+    }
+    function mergeProgress(local, cloud, cloudServerUpdated) {
+        const a = normalizeProgress(local);
+        const b = normalizeProgress(cloud);
+        const best = Object.assign({}, b.best);
+        for (const mode of Object.keys(a.best)) {
+            best[mode] = (best[mode] == null) ? a.best[mode] : Math.max(best[mode], a.best[mode]);
+        }
+        const sessMap = new Map();
+        b.sessions.forEach(s => sessMap.set(sessionKey(s), s));
+        a.sessions.forEach(s => sessMap.set(sessionKey(s), s));
+        const sessions = [...sessMap.values()].sort((x, y) => (+x.t || 0) - (+y.t || 0));
+
+        const stats = {};
+        const allIds = new Set([...Object.keys(b.stats), ...Object.keys(a.stats)]);
+        allIds.forEach(id => {
+            const sa = a.stats[id], sb = b.stats[id];
+            if (sa && !sb) { stats[id] = Object.assign({}, sa); return; }
+            if (sb && !sa) { stats[id] = Object.assign({}, sb); return; }
+            const correct = Math.max(+sa.correct || 0, +sb.correct || 0);
+            const wrong = Math.max(+sa.wrong || 0, +sb.wrong || 0);
+            const seen = Math.max(+sa.seen || 0, +sb.seen || 0, correct + wrong);
+            stats[id] = { seen, correct, wrong, last: Math.max(+sa.last || 0, +sb.last || 0) };
+        });
+
+        const daily = {};
+        const allDays = new Set([...Object.keys(b.daily), ...Object.keys(a.daily)]);
+        allDays.forEach(day => {
+            const da = a.daily[day] || {}, db = b.daily[day] || {};
+            const mergedDay = Object.assign({}, db);
+            for (const qid of Object.keys(da)) {
+                mergedDay[qid] = Math.max(+da[qid] || 0, +mergedDay[qid] || 0);
+            }
+            daily[day] = mergedDay;
+        });
+        const dayKeys = Object.keys(daily).sort();
+        if (dayKeys.length > 45) dayKeys.slice(0, dayKeys.length - 45).forEach(k => delete daily[k]);
+
+        const updatedAt = Math.max(progressTimestamp(a), progressTimestamp(b, cloudServerUpdated), Date.now());
+        return { best, stats, sessions, daily, updatedAt };
+    }
+    function saveLocalProgressOnly() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); }
         catch (e) { /* storage unavailable — app still works */ }
-        scheduleCloudPush();
     }
-    let progress = loadProgress();
-    progress.best = progress.best || {};        // mode label -> best percent
-    progress.stats = progress.stats || {};      // question id -> { seen, correct, wrong, last }
-    progress.sessions = progress.sessions || []; // [{ t, mode, score, total, pct }]
-    progress.daily = progress.daily || {};      // 'YYYY-MM-DD' -> { questionId: timesAnsweredThatDay }
+    function saveProgress(opts) {
+        progress.updatedAt = Date.now();
+        saveLocalProgressOnly();
+        if (!(opts && opts.skipCloud)) scheduleCloudPush();
+    }
+    let progress = normalizeProgress(loadProgress());
     // keep daily log bounded (last ~45 days)
     (function pruneDaily() {
         const keys = Object.keys(progress.daily).sort();
@@ -312,22 +409,138 @@
         return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
 
-    // ---- Optional live sync (Google Apps Script). Set SYNC_URL to '' to disable. ----
+    // ---- Optional live sync (Google Apps Script V2 POST-only). Set SYNC_URL to '' to disable. ----
     const SYNC_URL = 'https://script.google.com/macros/s/AKfycbx81DU5oNSU6yOO4Svm2EZIfXOJCv4HQwwjtXB5tmEqg4-IjSv71RJ7T9QjENk-II5I/exec';
-    const SYNC_SECRET = 'Daphnis_Tulip_Bronco';
     const SYNC_USER = 'student';
     let _pushTimer = null;
-    function cloudPush() {
-        if (!SYNC_URL) return;
-        try {
-            fetch(SYNC_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ secret: SYNC_SECRET, user: SYNC_USER, action: 'save', data: progress })
-            }).catch(() => {}); // offline: next save retries
-        } catch (e) {}
+    let _cloudSynced = false;
+    let _syncInFlight = null;
+    let _syncState = (typeof SyncAuth !== 'undefined' && SyncAuth.hasKey()) ? 'ready' : 'locked';
+    function renderQuizSyncStatus() {
+        const el = document.getElementById('sync-status');
+        if (!el || !SYNC_URL || typeof SyncAuth === 'undefined') return;
+        const st = !SyncAuth.hasKey() ? 'locked' : _syncState;
+        const msg = st === 'synced' ? '☁︎ Cloud sync active'
+                  : st === 'unauthorized' ? '🔒 Wrong sync passcode — local progress preserved'
+                  : st === 'offline' ? '⚠︎ Offline — saved locally (upload paused)'
+                  : st === 'ready' ? '☁︎ Cloud sync unlocked'
+                  : '🔒 Saved locally';
+        SyncAuth.renderStatus(el, {
+            state: st,
+            message: msg,
+            onRefresh: () => syncQuizProgress(),
+            onUnlock: () => syncQuizProgress(),
+            onLock: () => { clearTimeout(_pushTimer); _cloudSynced = false; _syncState = 'locked'; renderQuizSyncStatus(); },
+        });
     }
-    function scheduleCloudPush() { if (!SYNC_URL) return; clearTimeout(_pushTimer); _pushTimer = setTimeout(cloudPush, 4000); }
+    function refreshQuizProgressUI() {
+        if (typeof renderSplashBests === 'function') renderSplashBests();
+        if (typeof historyScreen !== 'undefined' && historyScreen && historyScreen.style.display === 'block' && typeof renderHistory === 'function') {
+            renderHistory();
+        }
+    }
+    // Always retrieve cloud state BEFORE any automatic upload so empty or older local
+    // progress can never silently overwrite newer cloud progress.
+    async function syncQuizProgress() {
+        if (!SYNC_URL || typeof SyncAuth === 'undefined') return false;
+        if (!SyncAuth.hasKey()) { _cloudSynced = false; _syncState = 'locked'; renderQuizSyncStatus(); return false; }
+        if (_syncInFlight) return _syncInFlight;
+        _syncInFlight = (async () => {
+            const loadRes = await SyncAuth.post(SYNC_URL, SYNC_USER, 'load');
+            if (!loadRes || !loadRes.ok) {
+                // Cloud retrieval failed: do NOT proceed with automatic upload; preserve local data.
+                _syncState = (loadRes && loadRes.error === 'unauthorized') ? 'unauthorized' : 'offline';
+                renderQuizSyncStatus();
+                return false;
+            }
+            const cloud = loadRes.data ? normalizeProgress(loadRes.data) : null;
+            const cloudHas = hasProgressData(cloud);
+            const localHas = hasProgressData(progress);
+
+            if (!localHas && cloudHas) {
+                // Brand-new or empty device: adopt cloud progress, never upload empty local state.
+                progress = cloud;
+                saveLocalProgressOnly();
+                refreshQuizProgressUI();
+                _cloudSynced = true;
+                _syncState = 'synced';
+                renderQuizSyncStatus();
+                return true;
+            }
+            if (!localHas && !cloudHas) {
+                _cloudSynced = true;
+                _syncState = 'synced';
+                renderQuizSyncStatus();
+                return true;
+            }
+            if (localHas && !cloudHas) {
+                // Cloud has no record yet: upload existing unsynchronized local progress.
+                const saveRes = await SyncAuth.post(SYNC_URL, SYNC_USER, 'save', { data: progress });
+                if (saveRes && saveRes.ok) {
+                    _cloudSynced = true;
+                    _syncState = 'synced';
+                    renderQuizSyncStatus();
+                    return true;
+                }
+                _syncState = (saveRes && saveRes.error === 'unauthorized') ? 'unauthorized' : 'offline';
+                renderQuizSyncStatus();
+                return false;
+            }
+
+            // Both local and cloud have progress: compare before deciding whether to adopt, upload, or merge.
+            const localHasNew = hasUniqueProgress(progress, cloud);
+            const cloudHasNew = hasUniqueProgress(cloud, progress);
+            if (!localHasNew) {
+                // Older or identical local progress: adopt cloud cleanly without overwriting cloud.
+                progress = cloud;
+                saveLocalProgressOnly();
+                refreshQuizProgressUI();
+                _cloudSynced = true;
+                _syncState = 'synced';
+                renderQuizSyncStatus();
+                return true;
+            }
+            if (cloudHasNew) {
+                // Diverged local + cloud progress: nondestructive union/max merge preserving both sides.
+                progress = mergeProgress(progress, cloud, loadRes.updated);
+                saveLocalProgressOnly();
+                refreshQuizProgressUI();
+            }
+            const saveRes = await SyncAuth.post(SYNC_URL, SYNC_USER, 'save', { data: progress });
+            if (saveRes && saveRes.ok) {
+                _cloudSynced = true;
+                _syncState = 'synced';
+                renderQuizSyncStatus();
+                return true;
+            }
+            _syncState = (saveRes && saveRes.error === 'unauthorized') ? 'unauthorized' : 'offline';
+            renderQuizSyncStatus();
+            return false;
+        })().finally(() => { _syncInFlight = null; });
+        return _syncInFlight;
+    }
+    async function cloudPush(opts) {
+        const allowEmptyReset = !!(opts && opts.allowEmptyReset);
+        if (!SYNC_URL || typeof SyncAuth === 'undefined') return false;
+        if (!SyncAuth.hasKey()) { _cloudSynced = false; _syncState = 'locked'; renderQuizSyncStatus(); return false; }
+        if (allowEmptyReset) {
+            // Intentional UI reset explicitly clears cloud progress too.
+            const j = await SyncAuth.post(SYNC_URL, SYNC_USER, 'save', { data: progress });
+            if (j && j.ok) { _cloudSynced = true; _syncState = 'synced'; }
+            else { _syncState = (j && j.error === 'unauthorized') ? 'unauthorized' : 'offline'; }
+            renderQuizSyncStatus();
+            return !!(j && j.ok);
+        }
+        // Never allow automatic upload of empty local progress, and never upload before cloud reconciliation succeeds.
+        if (!hasProgressData(progress)) return false;
+        if (!_cloudSynced) return await syncQuizProgress();
+        const j = await SyncAuth.post(SYNC_URL, SYNC_USER, 'save', { data: progress });
+        _syncState = (j && j.ok) ? 'synced' : ((j && j.error === 'unauthorized') ? 'unauthorized' : 'offline');
+        renderQuizSyncStatus();
+        return !!(j && j.ok);
+    }
+    function scheduleCloudPush() { if (!SYNC_URL) return; clearTimeout(_pushTimer); _pushTimer = setTimeout(() => cloudPush(), 4000); }
+    renderQuizSyncStatus();
     // migrate older format (progress.missed) into stats
     if (progress.missed) {
         for (const id in progress.missed) {
@@ -711,11 +924,17 @@
         window.prompt('Progress code (copied to clipboard). Send it to your parent to load into the Practice Dashboard:', code);
     };
 
-    document.getElementById('reset-progress-btn').onclick = () => {
-        if (confirm('Clear all saved progress (best scores, question history, and stats) on this device?')) {
-            progress = { best: {}, stats: {}, sessions: [], daily: {} };
-            saveProgress();
+    document.getElementById('reset-progress-btn').onclick = async () => {
+        const isUnlocked = typeof SyncAuth !== 'undefined' && SyncAuth.hasKey();
+        const promptMsg = isUnlocked
+            ? 'Clear all saved progress (best scores, question history, and stats) on this device and in cloud sync?'
+            : 'Clear all saved progress (best scores, question history, and stats) on this device?';
+        if (confirm(promptMsg)) {
+            clearTimeout(_pushTimer);
+            progress = normalizeProgress({ updatedAt: Date.now() });
+            saveProgress({ skipCloud: true });
             renderSplashBests();
+            if (isUnlocked) await cloudPush({ allowEmptyReset: true });
         }
     };
 
@@ -868,6 +1087,9 @@
     validateQuestions();
     document.getElementById('btn-full').textContent = `All Questions (${masterQuizData.length})`;
     renderSplashBests();
+    if (typeof SyncAuth !== 'undefined' && SyncAuth.hasKey()) {
+        syncQuizProgress();
+    }
 </script>
 
 <!-- Register the service worker so the app works offline / in low-signal mode -->

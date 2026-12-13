@@ -149,46 +149,51 @@
   const evRatePerMile = d => (homeRate(d) / (miPerKwh(d) || 3.0)) * (1 + HOME_UPLIFT);
 
   // ── Derive cost/ppg, then compute MPG per vehicle (full-to-full, accumulating partials) ──
-  RAW.forEach(e => {
-    e.gallons = +e.gallons || 0;
-    e.odometer = +e.odometer || 0;
-    e.totalCost = +e.totalCost || 0;
-    e.ppg = +e.ppg || 0;
-    if (!e.totalCost && e.ppg && e.gallons) e.totalCost = e.ppg * e.gallons;
-    if (!e.ppg && e.totalCost && e.gallons) e.ppg = e.totalCost / e.gallons;
-    e.month = (e.date || '').slice(0, 7);
-    e.co2 = e.gallons * CO2_KG_PER_GAL;
-    e.mpg = null; e.milesThisTank = null; e.gallonsThisTank = null;
-  });
-
-  // Group by vehicle, process ascending (date then odometer)
-  const byV = {};
-  RAW.forEach(e => (byV[e.vehicle] = byV[e.vehicle] || []).push(e));
-  Object.values(byV).forEach(list => {
-    list.sort((a, b) => (a.date + String(a.odometer).padStart(9,'0'))
-                        .localeCompare(b.date + String(b.odometer).padStart(9,'0')));
-    let lastFullOdo = null, gallonsSinceFull = 0, broken = false;
+  function computeSpans(rawList) {
+    const list = (rawList || []).map(item => Object.assign({}, item));
     list.forEach(e => {
-      // A missed fill-up before THIS one invalidates the span leading into it
-      if (e.missed) { lastFullOdo = null; gallonsSinceFull = 0; broken = true; }
-      gallonsSinceFull += e.gallons;
-      if (!e.partial) {                 // a FULL fill-up closes a span
-        if (lastFullOdo !== null && !broken && e.odometer > lastFullOdo && gallonsSinceFull > 0) {
-          e.milesThisTank = e.odometer - lastFullOdo;
-          e.gallonsThisTank = gallonsSinceFull;
-          e.mpg = e.milesThisTank / gallonsSinceFull;
-          // sanity: ignore physically implausible tanks (bad odometer entry). Upper
-          // bound is generous so plug-in hybrids (Fusion PHEV logged 100+ gas-MPG
-          // tanks when running mostly on battery) aren't discarded.
-          if (e.mpg < 3 || e.mpg > 200) { e.mpg = null; e.milesThisTank = null; e.gallonsThisTank = null; }
-        }
-        lastFullOdo = e.odometer; gallonsSinceFull = 0; broken = false;
-      }
+      e.gallons = +e.gallons || 0;
+      e.odometer = +e.odometer || 0;
+      e.totalCost = +e.totalCost || 0;
+      e.ppg = +e.ppg || 0;
+      if (!e.totalCost && e.ppg && e.gallons) e.totalCost = e.ppg * e.gallons;
+      if (!e.ppg && e.totalCost && e.gallons) e.ppg = e.totalCost / e.gallons;
+      e.month = (e.date || '').slice(0, 7);
+      e.co2 = e.gallons * CO2_KG_PER_GAL;
+      e.mpg = null; e.milesThisTank = null; e.gallonsThisTank = null;
     });
-  });
 
-  const all = RAW.slice().sort((a, b) => a.date.localeCompare(b.date));
-  const vehicles = Object.keys(byV).sort();
+    // Group by vehicle, process ascending (date then odometer)
+    const grouped = {};
+    list.forEach(e => (grouped[e.vehicle || 'Unknown'] = grouped[e.vehicle || 'Unknown'] || []).push(e));
+    Object.values(grouped).forEach(vList => {
+      vList.sort((a, b) => (a.date + String(a.odometer).padStart(9,'0'))
+                          .localeCompare(b.date + String(b.odometer).padStart(9,'0')));
+      let lastFullOdo = null, gallonsSinceFull = 0, broken = false;
+      vList.forEach(e => {
+        // A missed fill-up before THIS one invalidates the span leading into it
+        if (e.missed) { lastFullOdo = null; gallonsSinceFull = 0; broken = true; }
+        gallonsSinceFull += e.gallons;
+        if (!e.partial) {                 // a FULL fill-up closes a span
+          if (lastFullOdo !== null && !broken && e.odometer > lastFullOdo && gallonsSinceFull > 0) {
+            e.milesThisTank = e.odometer - lastFullOdo;
+            e.gallonsThisTank = gallonsSinceFull;
+            e.mpg = e.milesThisTank / gallonsSinceFull;
+            // sanity: ignore physically implausible tanks (bad odometer entry). Upper
+            // bound is generous so plug-in hybrids (Fusion PHEV logged 100+ gas-MPG
+            // tanks when running mostly on battery) aren't discarded.
+            if (e.mpg < 3 || e.mpg > 200) { e.mpg = null; e.milesThisTank = null; e.gallonsThisTank = null; }
+          }
+          lastFullOdo = e.odometer; gallonsSinceFull = 0; broken = false;
+        }
+      });
+    });
+
+    return list.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  }
+
+  const all = computeSpans(RAW);
+  const vehicles = [...new Set(all.map(e => e.vehicle))].sort();
 
   // Per-vehicle accent colours (paint colours of the actual cars)
   const VEHICLE_COLORS = {
@@ -237,7 +242,7 @@
   }
 
   window.FUEL = {
-    all, vehicles, aggregate, marketGas, evRatePerMile, homeRate, miPerKwh,
+    all, vehicles, computeSpans, aggregate, marketGas, evRatePerMile, homeRate, miPerKwh,
     vehicleColor, VEHICLE_COLORS, FORD_BLUE, FORD_BLUE_DK,
     CO2_KG_PER_GAL,
     fmtUSD: n => (n == null ? '—' : '$' + (+n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })),

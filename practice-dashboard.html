@@ -127,21 +127,22 @@
     </p>
 </div>
 
+<script src="sync-auth.js"></script>
 <script src="questions.js"></script>
 <script>
     const TEST_DATE = new Date(2026, 8, 9);   // Sep 9, 2026 (month is 0-indexed)
     const DAILY_GOAL = 80;
     const PASS = 70;
 
-    // ---- Live sync (Google Apps Script). Set SYNC_URL to '' to disable and use local/import only. ----
+    // ---- Live sync (Google Apps Script V2 POST-only). Set SYNC_URL to '' to disable and use local/import only. ----
     const SYNC_URL = 'https://script.google.com/macros/s/AKfycbx81DU5oNSU6yOO4Svm2EZIfXOJCv4HQwwjtXB5tmEqg4-IjSv71RJ7T9QjENk-II5I/exec';
-    const SYNC_SECRET = 'Daphnis_Tulip_Bronco';
     const SYNC_USER = 'student';
 
     const LIVE_KEY = 'sosPracticeProgress';   // written by the practice app on this device
     const IMPORT_KEY = 'sosParentData';       // pasted from another device
     const CLOUD_KEY = 'sosCloudCache';         // cached copy of the cloud data
-    let cloudOnline = true;
+    let cloudOnline = false;
+    let cloudAuthState = (typeof SyncAuth !== 'undefined' && SyncAuth.hasKey()) ? 'idle' : 'locked';
 
     function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
     function normalize(d) {
@@ -149,14 +150,18 @@
         return { best: d.best || {}, stats: d.stats || {}, sessions: Array.isArray(d.sessions) ? d.sessions : [], daily: d.daily || {} };
     }
     async function fetchCloud() {
-        if (!SYNC_URL) return false;
-        try {
-            const r = await fetch(SYNC_URL + '?secret=' + encodeURIComponent(SYNC_SECRET) + '&user=' + encodeURIComponent(SYNC_USER) + '&action=load&_=' + Date.now());
-            const j = await r.json();
+        if (!SYNC_URL || typeof SyncAuth === 'undefined') return false;
+        if (!SyncAuth.hasKey()) { cloudOnline = false; cloudAuthState = 'locked'; return false; }
+        const j = await SyncAuth.post(SYNC_URL, SYNC_USER, 'load');
+        if (j && j.ok) {
             cloudOnline = true;
-            if (j && j.ok && j.data) { localStorage.setItem(CLOUD_KEY, JSON.stringify({ updated: j.updated, data: j.data })); }
+            cloudAuthState = 'synced';
+            if (j.data) { localStorage.setItem(CLOUD_KEY, JSON.stringify({ updated: j.updated, data: j.data })); }
             return true;
-        } catch (e) { cloudOnline = false; return false; }
+        }
+        cloudOnline = false;
+        cloudAuthState = (j && j.error === 'unauthorized') ? 'unauthorized' : 'offline';
+        return false;
     }
     function loadData() {
         const cc = readJSON(CLOUD_KEY);
@@ -391,19 +396,32 @@
     function renderSyncStatus(source, updated) {
         const el = document.getElementById('sync-status');
         if (!el) return;
-        if (source === 'cloud') {
-            const when = updated ? new Date(updated).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-            el.innerHTML = (cloudOnline ? '🔄 Live-synced' : '⚠️ Offline — showing last sync') +
-                (when ? ` &middot; updated ${when}` : '') + ' &middot; <a href="#" id="refresh-link">refresh</a>';
+        const st = !SyncAuth.hasKey() ? 'locked' : cloudAuthState;
+        const when = updated ? new Date(updated).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+        let msg;
+        if (st === 'locked') {
+            msg = source === 'cloud' ? '🔒 Sync locked — showing cached cloud data'
+                : source === 'imported' ? '🔒 Sync locked — showing imported data'
+                : source === 'device' ? "🔒 Sync locked — showing this device's data"
+                : '🔒 Cloud sync locked';
+        } else if (st === 'unauthorized') {
+            msg = '🔒 Wrong passcode — showing local/cached data';
+        } else if (source === 'cloud') {
+            msg = (cloudOnline ? '☁︎ Live-synced' : '⚠︎ Offline — showing last sync') + (when ? ` · updated ${when}` : '');
         } else if (source === 'imported') {
-            el.innerHTML = 'Showing imported data' + (SYNC_URL ? ' (waiting for live sync&hellip;)' : '') + '.';
+            msg = 'Showing imported data' + (SYNC_URL ? ' (waiting for live sync…)' : '');
         } else if (source === 'device') {
-            el.textContent = "Showing this device's data.";
+            msg = "Showing this device's data";
         } else {
-            el.textContent = SYNC_URL ? 'Waiting for the practice device to sync&hellip;' : '';
+            msg = SYNC_URL ? 'Waiting for the practice device to sync…' : '';
         }
-        const rl = document.getElementById('refresh-link');
-        if (rl) rl.onclick = (e) => { e.preventDefault(); refresh(); };
+        SyncAuth.renderStatus(el, {
+            state: st,
+            message: msg,
+            onRefresh: refresh,
+            onUnlock: refresh,
+            onLock: () => { cloudOnline = false; cloudAuthState = 'locked'; render(); },
+        });
     }
 
     async function refresh() {

@@ -796,6 +796,7 @@ permalink: /charging-analytics/
     .section-nav { padding-bottom: 4px; }
     .section-nav a, .date-filter-presets > *, #vehicleFilterBtns > * { flex-shrink: 0; white-space: nowrap; }
     .filter-toolbar { padding: 10px 12px; gap: 8px; }
+    .filter-row-range .date-filter { flex: 1 0 100% !important; width: 100%; }
     .filter-toolbar .fold-controls { margin-left: 0; }
     .sticky-dcfc-btn { margin-left: 0; }
   }
@@ -1051,7 +1052,7 @@ permalink: /charging-analytics/
     </div>
   </div>
 
-  <!-- Consolidated filter toolbar: Vehicles + DCFC + Fold on row 1, Date range on row 2 -->
+  <!-- Consolidated filter toolbar: Vehicles + DCFC on row 1, Date range + Fold on row 2 -->
   <div class="filter-toolbar" id="filterToolbar">
     <div class="filter-row">
       <div id="vehicleFilterBtns" style="display:none"></div>
@@ -1063,16 +1064,11 @@ permalink: /charging-analytics/
           <span>⚡ DC fast only <small>≥ 25 kW</small></span>
         </label>
       </div>
-
-      <div class="fold-controls">
-        <button id="collapseAllBtn" class="collapse-all-btn" title="Fold every section">⊟ Collapse all</button>
-        <button id="expandAllBtn" class="collapse-all-btn" title="Unfold every section">⊞ Expand all</button>
-      </div>
     </div>
 
     <!-- Date-range filter — scopes every session-driven chart/stat to a period -->
     <div class="filter-row filter-row-range">
-      <div class="date-filter">
+      <div class="date-filter" style="flex:1;min-width:0">
         <div class="date-filter-presets">
           <span class="date-filter-label">📅 Range</span>
           <button type="button" class="dr-preset active" data-preset="all"   onclick="dateRangePreset('all')">All time</button>
@@ -1088,6 +1084,11 @@ permalink: /charging-analytics/
           </span>
         </div>
         <div class="date-filter-status" id="dateFilterStatus" role="status"></div>
+      </div>
+
+      <div class="fold-controls">
+        <button id="collapseAllBtn" class="collapse-all-btn" title="Fold every section">⊟ Collapse all</button>
+        <button id="expandAllBtn" class="collapse-all-btn" title="Unfold every section">⊞ Expand all</button>
       </div>
     </div>
   </div>
@@ -2381,7 +2382,7 @@ function daysBetween(from, to) {
   return (Date.parse(to) - Date.parse(from)) / 86400000;
 }
 
-sessions.forEach(s => {
+function enrichSession(s) {
   try {
     s.startTime = normalizeClock(s.startTime);
     s.endTime = normalizeClock(s.endTime);
@@ -2464,7 +2465,9 @@ sessions.forEach(s => {
     s.hasRealEff = false; s.realMiPerKwh = null; s.realWhPerMi = null;
     s.tempC = null; s.tempF = null; s.hasTemp = false;
   }
-});
+  return s;
+}
+sessions.forEach(enrichSession);
 
 /* ════════════════════════════════════════════════════════
    MEMBERSHIP FEE AMORTIZATION
@@ -7032,15 +7035,53 @@ let _mapBounds    = null; // latlngs of currently-shown markers — used by the 
 
 // OpenFreeMap vector basemap (free, no API key, resolution-independent — crisp at any
 // DPI). positron = light, dark = native dark cartography (no CSS-invert hack needed).
-// Rendered via the MapLibre GL ↔ Leaflet bridge; markers live in a separate layer group
-// so swapping the base layer on a theme toggle never disturbs them.
+// Rendered via the MapLibre GL ↔ Leaflet bridge; falls back gracefully to CartoDB raster
+// tiles whenever WebGL is unavailable (headless browsers, GPU limits, privacy modes).
 function ofmStyle() { return isDark() ? 'https://tiles.openfreemap.org/styles/dark' : 'https://tiles.openfreemap.org/styles/positron'; }
 const OFM_ATTR = '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const CARTO_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+let _webglSupported = null;
+function _hasWebGL() {
+  if (_webglSupported !== null) return _webglSupported;
+  try {
+    const c = document.createElement('canvas');
+    const gl = window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
+    _webglSupported = !!gl;
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_lose_context');
+      if (ext) ext.loseContext();
+    }
+    return _webglSupported;
+  } catch (e) {
+    _webglSupported = false;
+    return false;
+  }
+}
 
 function _applyTiles() {
-  if (!_leafletMap || !L.maplibreGL) return;
-  if (_tileLayer) { _leafletMap.removeLayer(_tileLayer); }
-  _tileLayer = L.maplibreGL({ style: ofmStyle(), attribution: OFM_ATTR }).addTo(_leafletMap);
+  if (!_leafletMap) return;
+  if (_tileLayer) { _leafletMap.removeLayer(_tileLayer); _tileLayer = null; }
+  if (L.maplibreGL && _hasWebGL()) {
+    let gl = null;
+    try {
+      gl = L.maplibreGL({ style: ofmStyle(), attribution: OFM_ATTR });
+      gl.addTo(_leafletMap);
+      _tileLayer = gl;
+      return;
+    } catch (e) {
+      // WebGL context exhausted — clean up any partial layer and fall back to raster tiles
+      try { if (gl) _leafletMap.removeLayer(gl); } catch (_) {}
+      try { _leafletMap.getContainer().querySelectorAll('.leaflet-gl-layer').forEach(el => el.remove()); } catch (_) {}
+      _tileLayer = null;
+    }
+  }
+  const style = isDark() ? 'dark_all' : 'light_all';
+  _tileLayer = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
+    attribution: CARTO_ATTR,
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(_leafletMap);
 }
 
 buildVehicleFilter();

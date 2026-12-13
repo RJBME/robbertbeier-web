@@ -19,3 +19,13 @@ _plugins/mac_ruby_patch.rb
 # --- Misc ---
 tmp.txt
 .claude/
+__pycache__/
+*.pyc
+qa-artifacts/
+.venv-qa/
+.env
+.env.*
+*security*report*.md
+*review*report*.md
+Cloud_Sync_Test_URL.txt
+AppsScript_Secure*.gs

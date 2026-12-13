@@ -1,0 +1,124 @@
+name: Website QA & Cross-Browser Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Minimal read-only permissions — this workflow only builds and tests; it never deploys or pushes.
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chrome-and-math:
+    name: Chrome QA & Math Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby (Jekyll)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.1"
+          bundler-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned Python QA dependencies
+        run: python3 -m pip install --no-cache-dir pyyaml==6.0.4
+
+      - name: Verify Chrome is available
+        run: |
+          which google-chrome || which chromium-browser || which chromium
+          google-chrome --version || true
+
+      - name: Build Jekyll site
+        id: build
+        env:
+          PAGES_REPO_NWO: ${{ github.repository }}
+          JEKYLL_ENV: production
+        run: bundle exec jekyll build
+
+      - name: Run static validation & Chrome QA suite
+        id: chrome_qa
+        run: |
+          mkdir -p qa-artifacts/chrome/screenshots
+          python3 scripts/qa_check.py \
+            --screenshots qa-artifacts/chrome/screenshots \
+            --report qa-artifacts/chrome/qa_report.json
+
+      - name: Run EV & Fuel mathematical verification
+        if: always() && steps.build.outcome == 'success' && !cancelled()
+        run: |
+          mkdir -p qa-artifacts/chrome
+          python3 scripts/test_math.py \
+            --report qa-artifacts/chrome/math_report.json
+
+      - name: Upload Chrome & Math QA artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-chrome-artifacts
+          path: qa-artifacts/chrome/
+          retention-days: 14
+          if-no-files-found: warn
+
+  webkit:
+    name: WebKit (Safari Engine) QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby (Jekyll)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.1"
+          bundler-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned Playwright & PyYAML
+        run: python3 -m pip install --no-cache-dir playwright==1.66.0 pyyaml==6.0.4
+
+      - name: Install Playwright WebKit & Linux system dependencies
+        run: playwright install --with-deps webkit
+
+      - name: Build Jekyll site
+        env:
+          PAGES_REPO_NWO: ${{ github.repository }}
+          JEKYLL_ENV: production
+        run: bundle exec jekyll build
+
+      - name: Run WebKit QA matrix (Desktop, iPhone, iPad) & Safari-specific checks
+        run: |
+          mkdir -p qa-artifacts/webkit/screenshots
+          python3 scripts/qa_webkit.py \
+            --screenshots qa-artifacts/webkit/screenshots \
+            --report qa-artifacts/webkit/webkit_report.json
+
+      - name: Upload WebKit QA artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-webkit-artifacts
+          path: qa-artifacts/webkit/
+          retention-days: 14
+          if-no-files-found: warn

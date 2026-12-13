@@ -1,11 +1,9 @@
-// Filament Tracker — shared config, data model + cloud sync (loaded by filament.html)
-// Backend: the same Google Apps Script web app as the quiz / driving log. Its row-per-entry
-// log actions (logAdd/logList/logDelete) store any JSON and filter by `user`, so filament
-// records live under their own user key — no Apps Script change or redeploy needed.
+// Filament Tracker — shared config, data model + POST-only authenticated cloud sync
+// Loaded by filament.html (after sync-auth.js).
+// Backend contract: AppsScript_Secure_V2.gs (POST with Content-Type: text/plain + JSON body).
 
 // ---- Edit these ----
 const SYNC_URL = 'https://script.google.com/macros/s/AKfycbx81DU5oNSU6yOO4Svm2EZIfXOJCv4HQwwjtXB5tmEqg4-IjSv71RJ7T9QjENk-II5I/exec';
-const SYNC_SECRET = 'Daphnis_Tulip_Bronco';
 // ?sandbox in the URL = a throwaway copy (own cloud key + local storage) for trying things out.
 const SANDBOX = /[?&]sandbox\b/.test(location.search);
 const SYNC_USER = SANDBOX ? 'filament-sandbox' : 'filament-tracker';
@@ -80,23 +78,21 @@ function saveLocal(a) { try { localStorage.setItem(LKEY, JSON.stringify(a)); } c
 function loadDeletes() { try { return JSON.parse(localStorage.getItem(DKEY)) || []; } catch (e) { return []; } }
 function saveDeletes(a) { try { localStorage.setItem(DKEY, JSON.stringify(a)); } catch (e) {} }
 
-// ---- Cloud (Apps Script) ----
+// ---- Cloud (Apps Script V2 — POST-only authenticated JSON) ----
 async function cloudList() {
-  const r = await fetch(SYNC_URL + '?secret=' + encodeURIComponent(SYNC_SECRET) + '&user=' + encodeURIComponent(SYNC_USER) + '&action=logList&_=' + Date.now());
-  const j = await r.json();
-  if (j && j.ok && Array.isArray(j.entries)) return j.entries;
-  throw new Error('log endpoint not available');
+  const j = await SyncAuth.post(SYNC_URL, SYNC_USER, 'logList');
+  if (j && j.ok && Array.isArray(j.entries)) return { ok: true, entries: j.entries };
+  return { ok: false, error: (j && j.error) || 'network', authError: !!(j && j.authError) };
 }
-async function cloudPost(body) {
-  const r = await fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ secret: SYNC_SECRET, user: SYNC_USER }, body)) });
-  const j = await r.json(); return !!(j && j.ok);
+async function cloudPost(action, extra) {
+  const j = await SyncAuth.post(SYNC_URL, SYNC_USER, action, extra);
+  return { ok: !!(j && j.ok), error: (j && j.error) || '', authError: !!(j && j.authError) };
 }
-function cloudAdd(entry) {
+async function cloudAdd(entry) {
   const e = Object.assign({}, entry, { synced: true }); delete e._new;
-  return cloudPost({ action: 'logAdd', entry: e });
+  return cloudPost('logAdd', { entry: e });
 }
-const cloudDelete = id => cloudPost({ action: 'logDelete', id });
+const cloudDelete = id => cloudPost('logDelete', { id });
 
 // Run async jobs a few at a time (Apps Script is slow; the initial import is ~80 rows).
 async function runPool(items, n, fn) {
@@ -106,12 +102,13 @@ async function runPool(items, n, fn) {
   }));
 }
 
-// Store: every change is written locally first (synced:false) and pushed in the background.
-// Pending edits upsert (delete old row + add new, same id); pending deletes are queued in DKEY.
-// On sync, cloud is the truth except for still-pending local edits/deletes (last writer wins).
+// Store: every change is written locally first (synced:false) and pushed in the background
+// when unlocked. V2 logAdd upserts in place by id; pending deletes stay queued in DKEY.
+// On sync, cloud is merged with pending local edits/deletes safely by timestamp.
 const Store = {
   entries: loadLocal(),
   online: null,
+  authState: (typeof SyncAuth !== 'undefined' && SyncAuth.hasKey()) ? 'idle' : 'locked',
   busy: false,
   listeners: [],
   onChange(fn) { this.listeners.push(fn); },
@@ -138,32 +135,44 @@ const Store = {
     saveLocal(this.entries);
     if (cloudDels.length) saveDeletes([...new Set([...loadDeletes(), ...cloudDels])]);
     this.emit();
-    this.flush();
+    if (SyncAuth.hasKey()) this.flush();
+    else { this.authState = 'locked'; this.online = false; this.emit(); }
     return puts;
   },
   put(e) { return this.commit([e])[0]; },
   remove(id) { this.commit([], [id]); },
 
   async flush() {
+    if (!SyncAuth.hasKey()) { this.authState = 'locked'; this.online = false; this.emit(); return; }
     if (this._flushing) { this._again = true; return this._flushing; }
     this._flushing = (async () => {
       do {
         this._again = false;
+        let authFailed = false;
         const dels = loadDeletes();
         await runPool(dels, 4, async id => {
-          if (await cloudDelete(id)) saveDeletes(loadDeletes().filter(x => x !== id));
+          if (authFailed) return;
+          const r = await cloudDelete(id);
+          if (r.ok) saveDeletes(loadDeletes().filter(x => x !== id));
+          else if (r.error === 'unauthorized') authFailed = true;
         });
+        if (authFailed) { this.authState = 'unauthorized'; this.online = false; this.emit(); return; }
         const dirty = this.entries.filter(e => !e.synced);
         await runPool(dirty, 4, async e => {
+          if (authFailed) return;
           const snapT = e.t;
-          if (!e._new) await cloudDelete(e.id);
-          if (await cloudAdd(e)) {
+          // V2 backend upserts in place by id (no delete-then-add window)
+          const r = await cloudAdd(e);
+          if (r.ok) {
             const cur = this.get(e.id);
             if (cur) delete cur._new;
             if (cur && cur.t === snapT) cur.synced = true;
             this.emit();
+          } else if (r.error === 'unauthorized') {
+            authFailed = true;
           }
         });
+        if (authFailed) { this.authState = 'unauthorized'; this.online = false; }
         saveLocal(this.entries);
         this.emit();
       } while (this._again);
@@ -172,11 +181,24 @@ const Store = {
   },
 
   async sync() {
+    if (!SyncAuth.hasKey()) {
+      this.authState = 'locked';
+      this.online = false;
+      this.busy = false;
+      this.emit();
+      return;
+    }
     this.busy = true; this.emit();
     try {
-      let cloud = await cloudList();
-      // A device that sat stale must not undo a newer edit made elsewhere: for each pending local
-      // edit, keep whichever copy has the newer timestamp before pushing anything.
+      let listRes = await cloudList();
+      if (!listRes.ok) {
+        this.online = false;
+        this.authState = listRes.error === 'unauthorized' ? 'unauthorized' : 'offline';
+        this.busy = false; this.emit();
+        return;
+      }
+      let cloud = listRes.entries;
+      // Keep whichever copy has the newer timestamp before pushing pending local edits.
       const cloudById = new Map(cloud.map(e => [e.id, e]));
       let dropped = false;
       this.entries = this.entries.map(e => {
@@ -185,16 +207,25 @@ const Store = {
         return e;
       });
       if (dropped) saveLocal(this.entries);
-      if (this.pendingCount()) { await this.flush(); cloud = await cloudList(); }
+      if (this.pendingCount()) {
+        await this.flush();
+        if (this.authState === 'unauthorized') { this.busy = false; this.emit(); return; }
+        const postFlush = await cloudList();
+        if (postFlush.ok) cloud = postFlush.entries;
+      }
       this.syncedAt = Date.now();
       this.online = true;
+      this.authState = 'synced';
       const pendingDel = new Set(loadDeletes());
       const byId = new Map();
       cloud.forEach(e => { if (!pendingDel.has(e.id)) byId.set(e.id, Object.assign(normalizeEntry(e), { synced: true })); });
       this.entries.forEach(e => { if (!e.synced) byId.set(e.id, e); });
       this.entries = [...byId.values()];
       saveLocal(this.entries);
-    } catch (e) { this.online = false; }
+    } catch (e) {
+      this.online = false;
+      this.authState = 'offline';
+    }
     this.busy = false; this.emit();
   }
 };
